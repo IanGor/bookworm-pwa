@@ -1,5 +1,6 @@
 import { bookFile, customFonts, latestReport, saveBook, saveFonts, saveReport } from './db.js';
 import { importBooks, listBooks, setupLibrary } from './library.js';
+import { DEFAULT_SIZE, pageGeometry } from './geometry.js';
 
 const byId = id => document.getElementById(id);
 const library = byId('library');
@@ -15,7 +16,7 @@ const readerDialog = byId('reader-dialog');
 const mediaTheme = matchMedia('(prefers-color-scheme: dark)');
 const storedTheme = localStorage.getItem('bookworm-dark');
 const defaults = {
-  font: 'PT Serif', size: Number(localStorage.getItem('bookworm-font-size')) || 22,
+  font: 'PT Serif', size: Number(localStorage.getItem('bookworm-font-size')) || DEFAULT_SIZE,
   columns: 1, scroll: false, theme: storedTheme === null ? 'auto' : storedTheme === 'true' ? 'night' : 'day',
   bionic: false, brightness: 100, margins: 'book', lineSpacing: 'normal',
 };
@@ -91,35 +92,20 @@ function call(action, args, transfers = []) {
   });
 }
 
-const marginSizes = {
-  compact: { outer: .037, inner: .024, vertical: .074 },
-  book: { outer: .061, inner: .033, vertical: .105 },
-  wide: { outer: .083, inner: .045, vertical: .12 },
-};
-const lineSpacing = { tight: 1.19, normal: 1.28, loose: 1.47 };
-
 function geometry() {
-  const scale = Math.min(devicePixelRatio || 1, 2);
   const own = ownFonts.find(font => font.id === settings.font);
-  const margins = marginSizes[settings.margins] ?? marginSizes.book;
-  const spread = settings.columns === 2;
-  const columnLayout = spread ? margins.outer - margins.inner : 0;
-  surface.style.setProperty('--spread-inset', columnLayout * 100 + '%');
-  const width = Math.max(120, Math.min(2400, Math.floor(surface.clientWidth * scale / settings.columns)));
-  const height = Math.max(260, Math.min(3200, Math.round(surface.clientHeight * scale)));
-  const size = settings.size * scale;
-  let horizontalMargin = (spread ? margins.inner : margins.outer) * paper.clientWidth * scale;
-  if (!spread) horizontalMargin = Math.max(horizontalMargin, (width - size * 39) / 2);
+  const { surfaceWidth, ...layout } = pageGeometry({
+    width: paper.clientWidth, height: paper.clientHeight,
+    scale: Math.min(devicePixelRatio || 1, 2), size: settings.size,
+    columns: settings.columns, margins: settings.margins,
+    spacing: settings.lineSpacing, scroll: settings.scroll,
+  });
+  surface.style.setProperty('--surface-width', surfaceWidth + 'px');
   return {
-    width, height, size,
-    horizontalMargin: Math.ceil(Math.min(horizontalMargin, width * .22)),
-    verticalMargin: Math.ceil(settings.scroll ? size * .72 : height * margins.vertical),
-    lineSpacing: lineSpacing[settings.lineSpacing] ?? lineSpacing.normal,
-    columns: settings.columns,
+    ...layout,
     family: own?.id ?? (builtIn.includes(settings.font) ? settings.font : defaults.font),
     custom: own?.faces.map(bytes => new Uint8Array(bytes)),
     bionic: settings.bionic,
-    scroll: settings.scroll,
   };
 }
 
@@ -160,7 +146,7 @@ function updatePageLabels(frame, percent) {
   labels.replaceChildren();
   labels.style.setProperty('--columns', frame.parts.length);
   labels.style.setProperty('--text-inset', 100 * frame.horizontalMargin / frame.width + '%');
-  labels.style.setProperty('--vertical-band', 50 * frame.verticalMargin / frame.height + '%');
+  labels.style.setProperty('--vertical-band', 100 * frame.verticalMargin / frame.height + '%');
   for (const [index, column] of frame.parts.entries()) {
     const label = document.createElement('div');
     if (column.length) {
@@ -428,7 +414,7 @@ function showToc() {
       const place = document.createElement('small');
       place.textContent = entry.labelPosition ?? (image.scroll ? '' : String(entry.page + 1));
       button.append(text, place);
-      if (entry.level) button.style.paddingInlineStart = (.75 + Math.min(entry.level - 1, 5) * .55) + 'rem';
+      if (entry.level) button.style.setProperty('--toc-indent', Math.min(entry.level - 1, 5));
       if (current === entryIndex) button.setAttribute('aria-current', 'location');
       button.onclick = () => {
         readerDialog.close();
@@ -606,8 +592,7 @@ fileInput.onchange = () => {
   if (files.length) void run(() => importBooks(files, file => call('open', {
     file,
     geometry: {
-      width: 720, height: 900, size: 22, family: defaults.font,
-      columns: 1, bionic: false, scroll: false, horizontalMargin: 40, verticalMargin: 70, lineSpacing: 1.28,
+      ...pageGeometry({ width: 720, height: 900 }), family: defaults.font, bionic: false,
     },
   }, [file])), 'Добавляем книги…');
 };

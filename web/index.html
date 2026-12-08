@@ -17,14 +17,14 @@
       <header class="library-header">
         <span class="brand">Bookworm</span>
         <div class="library-actions">
-          <button id="update-available" type="button" class="primary" hidden>Обновить</button>
-          <button id="library-settings" type="button">Настройки</button>
+          <button id="update-available" type="button" class="secondary" hidden>Обновить</button>
+          <button id="library-settings" class="secondary" type="button">Настройки</button>
           <button id="import" class="primary" type="button"><span aria-hidden="true">＋</span> Добавить книги</button>
         </div>
         <input id="files" type="file" accept=".fb2,.epub,.zip" multiple hidden>
       </header>
       <h1>Библиотека</h1>
-      <label id="filter-row"><input id="filter" type="checkbox"> Скрыть прочитанные</label>
+      <label id="filter-row" hidden><input id="filter" type="checkbox"> Скрыть прочитанные</label>
       <section id="resume" aria-label="Продолжить чтение" hidden></section>
       <ul id="books" aria-label="Все книги"></ul>
       <div id="empty" class="empty">
@@ -53,17 +53,17 @@
         <button id="toc-button" type="button">Навигация</button>
         <button id="reader-settings" type="button" aria-label="Настройки чтения">Аа</button>
       </footer>
-      <div id="selection-tools" hidden>
-        <button id="highlight" type="button">Сохранить цитату</button>
+      <div id="selection-tools" role="group" aria-label="Действия с выделением" hidden>
+        <button id="highlight" type="button" class="primary">Сохранить цитату</button>
         <button id="copy" type="button">Копировать</button>
         <button id="select-all" type="button">Выделить всё</button>
         <button id="report" type="button">Ошибка</button>
         <button id="clear" type="button" aria-label="Снять выделение">×</button>
       </div>
     </section>
-    <dialog id="settings">
+    <dialog id="settings" aria-labelledby="settings-title">
       <form method="dialog" class="sheet">
-        <header><h2>Оформление</h2><button value="close">Готово</button></header>
+        <header><h2 id="settings-title">Оформление</h2><button value="close">Готово</button></header>
         <div class="quick-type" role="group" aria-label="Размер текста">
           <button id="type-smaller" type="button" aria-label="Уменьшить шрифт">А−</button>
           <output id="size-readout"></output>
@@ -85,19 +85,23 @@
           <label>Поля <select id="margins"><option value="compact">Узкие</option><option value="book">Книжные</option><option value="wide">Широкие</option></select></label>
           <label>Межстрочный интервал <select id="line-spacing"><option value="tight">Плотный</option><option value="normal">Обычный</option><option value="loose">Свободный</option></select></label>
           <label>Бионическое чтение <input id="bionic" type="checkbox"></label>
-          <label>Свои шрифты <input id="font-files" type="file" multiple accept=".ttf,.otf"></label>
+          <label class="font-upload">
+            <span>Свои шрифты</span>
+            <span class="secondary">Выбрать файлы</span>
+            <input id="font-files" type="file" multiple accept=".ttf,.otf" aria-label="Выбрать свои шрифты">
+          </label>
         </details>
         <button id="recent-report" type="button" hidden>Последний отчёт</button>
-        <p class="build-info">Сборка <code>__BUILD__</code> · <a href="./update.html">Проверить обновления</a></p>
+        <p class="build-info">Сборка <code>__BUILD__</code> · <a class="license-link" href="./update.html">Проверить обновления</a></p>
       </form>
     </dialog>
-    <dialog id="reader-dialog"><form method="dialog" class="sheet">
+    <dialog id="reader-dialog" aria-labelledby="reader-dialog-title"><form method="dialog" class="sheet">
       <header><h2 id="reader-dialog-title"></h2><button value="close">Готово</button></header>
       <div id="reader-dialog-content"></div>
     </form></dialog>
-    <dialog id="book-info">
+    <dialog id="book-info" aria-labelledby="book-info-title">
       <form method="dialog" class="sheet">
-        <header><h2>Сведения о книге</h2><button value="cancel">Отмена</button></header>
+        <header><h2 id="book-info-title">Сведения о книге</h2><button value="cancel">Отмена</button></header>
         <label>Название <input id="info-title"></label>
         <label>Автор <input id="info-author"></label>
         <label>Прочитано <input id="info-finished" type="checkbox"></label>
