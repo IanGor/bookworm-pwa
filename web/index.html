@@ -3,33 +3,64 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f7f3eb">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f3eb" data-system-color="#f7f3eb">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#201f1b" data-system-color="#201f1b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./library.css">
   <script type="module" src="./app.js"></script>
   <title>Bookworm</title>
 </head>
 <body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
+    <symbol id="icon-back" viewBox="0 0 24 24"><path d="m15 4-8 8 8 8"/></symbol>
+    <symbol id="icon-navigation" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+    <symbol id="icon-type" viewBox="0 0 24 24"><path d="m3 18 5-12h1l5 12M5 14h7m9 4v-7m0 4c0-5-6-5-6 0s6 5 6 0Z"/></symbol>
+    <symbol id="icon-bookmark" viewBox="0 0 24 24"><path d="M6 4h12v16l-6-4-6 4Z"/></symbol>
+    <symbol id="icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  </svg>
   <main>
-    <section id="library">
+    <section id="library" aria-labelledby="library-title">
       <header class="library-header">
-        <span class="brand">Bookworm</span>
-        <div class="library-actions">
-          <button id="update-available" type="button" class="secondary" hidden>Обновить</button>
-          <button id="library-settings" class="secondary" type="button">Настройки</button>
-          <button id="import" class="primary" type="button"><span aria-hidden="true">＋</span> Добавить книги</button>
+        <div class="library-nav">
+          <button id="library-settings" type="button" aria-label="Настройки">
+            <svg class="library-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h4m4 0h8M4 12h10m4 0h2M4 18h4m4 0h8"/><circle cx="10" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></svg>
+          </button>
+          <span class="library-compact-title" aria-hidden="true">Библиотека</span>
+          <div class="library-actions">
+            <button id="update-available" type="button" aria-label="Обновить" hidden>
+              <svg class="library-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5v5h-5m5 0a8 8 0 1 0-.8 7"/></svg>
+            </button>
+            <button id="import" type="button" aria-label="Добавить книги">
+              <svg class="library-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            </button>
+          </div>
         </div>
-        <input id="files" type="file" accept=".fb2,.epub,.zip" multiple hidden>
       </header>
-      <h1>Библиотека</h1>
-      <label id="filter-row" hidden><input id="filter" type="checkbox"> Скрыть прочитанные</label>
-      <section id="resume" aria-label="Продолжить чтение" hidden></section>
-      <ul id="books" aria-label="Все книги"></ul>
-      <div id="empty" class="empty">
-        <p>Пока нет книг</p>
-        <small>Добавьте FB2, FB2.ZIP или EPUB из «Файлов».</small>
+      <div class="library-content">
+        <input id="files" type="file" accept=".fb2,.epub,.zip" multiple hidden>
+        <h1 id="library-title">Библиотека</h1>
+        <div id="filter-row" role="search" hidden>
+          <div class="library-search-field">
+            <svg class="library-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></svg>
+            <input id="book-search" type="search" placeholder="Название или автор" aria-label="Поиск по названию или автору">
+          </div>
+          <select id="filter" aria-label="Фильтр книг">
+            <option value="false">Все книги</option>
+            <option value="true">Непрочитанные</option>
+          </select>
+        </div>
+        <section id="resume" aria-label="Продолжить чтение" hidden></section>
+        <ul id="books" aria-label="Книги"></ul>
+        <div id="empty" class="empty" role="status">
+          <p>Пока нет книг</p>
+          <small>Добавьте FB2, FB2.ZIP или EPUB из «Файлов».</small>
+        </div>
       </div>
     </section>
     <section id="reader" data-immersive hidden aria-labelledby="book-title">
@@ -41,20 +72,20 @@
         </div>
       </div>
       <header class="toolbar" id="reader-header" inert>
-        <button id="back" type="button" aria-label="Вернуться в библиотеку">‹ <span>Библиотека</span></button>
+        <button id="back" type="button" aria-label="Вернуться в библиотеку"><svg class="icon" aria-hidden="true"><use href="#icon-back"/></svg><span>Библиотека</span></button>
         <h1 id="book-title"></h1>
-        <button id="bookmark" type="button" aria-pressed="false">Закладка</button>
+        <button id="toc-button" type="button" aria-label="Навигация" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#icon-navigation"/></svg></button>
+        <button id="reader-settings" type="button" aria-label="Настройки чтения" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#icon-type"/></svg></button>
+        <button id="bookmark" type="button" aria-label="Закладка" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-bookmark"/></svg></button>
       </header>
       <footer class="toolbar" id="reader-footer" inert>
         <div class="reader-position">
-          <output id="progress"></output>
           <input id="scrubber" type="range" min="0" value="0" aria-label="Положение в книге">
+          <output id="progress" for="scrubber"></output>
         </div>
-        <button id="toc-button" type="button">Навигация</button>
-        <button id="reader-settings" type="button" aria-label="Настройки чтения">Аа</button>
       </footer>
       <div id="selection-tools" role="group" aria-label="Действия с выделением" hidden>
-        <button id="highlight" type="button" class="primary">Сохранить цитату</button>
+        <button id="highlight" type="button">Сохранить цитату</button>
         <button id="copy" type="button">Копировать</button>
         <button id="select-all" type="button">Выделить всё</button>
         <button id="report" type="button">Ошибка</button>
@@ -63,7 +94,7 @@
     </section>
     <dialog id="settings" aria-labelledby="settings-title">
       <form method="dialog" class="sheet">
-        <header><h2 id="settings-title">Оформление</h2><button value="close">Готово</button></header>
+        <header><h2 id="settings-title">Оформление</h2><button class="sheet-close" value="close" aria-label="Закрыть" autofocus><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></header>
         <div class="quick-type" role="group" aria-label="Размер текста">
           <button id="type-smaller" type="button" aria-label="Уменьшить шрифт">А−</button>
           <output id="size-readout"></output>
@@ -74,17 +105,38 @@
           <button type="button" data-theme-value="auto"><b>Аа</b>Система</button>
           <button type="button" data-theme-value="day"><b>Аа</b>Светлая</button>
           <button type="button" data-theme-value="night"><b>Аа</b>Тёмная</button>
+          <button type="button" data-theme-value="sepia"><b>Аа</b>Сепия</button>
           <button type="button" data-theme-value="light-amber"><b>Аа</b>Светлый янтарь</button>
           <button type="button" data-theme-value="amber"><b>Аа</b>Янтарь</button>
         </div>
         <details id="layout-settings">
           <summary>Шрифт и вёрстка</summary>
           <label>Шрифт <select id="font"></select></label>
-          <label>Колонки <select id="columns"><option value="1">Одна</option><option value="2">Две</option></select></label>
+          <fieldset id="columns">
+            <legend>Колонки</legend>
+            <div class="segments">
+              <label><input type="radio" name="columns" value="1"><span>Одна</span></label>
+              <label><input type="radio" name="columns" value="2"><span>Две</span></label>
+            </div>
+          </fieldset>
           <label>Листание <select id="scroll"><option value="false">Страницы</option><option value="true">Прокрутка</option></select></label>
-          <label>Поля <select id="margins"><option value="compact">Узкие</option><option value="book">Книжные</option><option value="wide">Широкие</option></select></label>
-          <label>Межстрочный интервал <select id="line-spacing"><option value="tight">Плотный</option><option value="normal">Обычный</option><option value="loose">Свободный</option></select></label>
-          <label>Бионическое чтение <input id="bionic" type="checkbox"></label>
+          <fieldset id="margins">
+            <legend>Поля</legend>
+            <div class="segments">
+              <label><input type="radio" name="margins" value="compact"><span>Узкие</span></label>
+              <label><input type="radio" name="margins" value="book"><span>Книжные</span></label>
+              <label><input type="radio" name="margins" value="wide"><span>Широкие</span></label>
+            </div>
+          </fieldset>
+          <fieldset id="line-spacing">
+            <legend>Межстрочный интервал</legend>
+            <div class="segments">
+              <label><input type="radio" name="line-spacing" value="tight"><span>Плотный</span></label>
+              <label><input type="radio" name="line-spacing" value="normal"><span>Обычный</span></label>
+              <label><input type="radio" name="line-spacing" value="loose"><span>Свободный</span></label>
+            </div>
+          </fieldset>
+          <label>Бионическое чтение <input id="bionic" type="checkbox" role="switch"></label>
           <label class="font-upload">
             <span>Свои шрифты</span>
             <span class="secondary">Выбрать файлы</span>
@@ -96,12 +148,16 @@
       </form>
     </dialog>
     <dialog id="reader-dialog" aria-labelledby="reader-dialog-title"><form method="dialog" class="sheet">
-      <header><h2 id="reader-dialog-title"></h2><button value="close">Готово</button></header>
+      <header><h2 id="reader-dialog-title"></h2><button class="sheet-close" value="close" aria-label="Закрыть" autofocus><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></header>
       <div id="reader-dialog-content"></div>
     </form></dialog>
     <dialog id="book-info" aria-labelledby="book-info-title">
       <form method="dialog" class="sheet">
-        <header><h2 id="book-info-title">Сведения о книге</h2><button value="cancel">Отмена</button></header>
+        <header class="sheet-nav">
+          <button id="info-cancel" type="button">Отмена</button>
+          <h2 id="book-info-title">Сведения о книге</h2>
+          <button value="save">Готово</button>
+        </header>
         <label>Название <input id="info-title"></label>
         <label>Автор <input id="info-author"></label>
         <label>Прочитано <input id="info-finished" type="checkbox"></label>
@@ -109,10 +165,24 @@
           <button type="button" id="info-search">Найти в сети</button>
           <button type="button" id="info-reset">Вернуть данные из файла</button>
           <button type="button" id="info-delete">Удалить</button>
-          <button value="save" class="primary">Готово</button>
         </div>
         <p id="info-status" role="status" hidden></p>
         <ul id="info-results"></ul>
+      </form>
+    </dialog>
+    <dialog id="book-actions-sheet" aria-labelledby="book-actions-title">
+      <div class="sheet">
+        <h2 id="book-actions-title"></h2>
+        <button id="action-info" type="button">Сведения о книге</button>
+        <button id="action-delete" type="button">Удалить</button>
+      </div>
+    </dialog>
+    <dialog id="book-delete-sheet" aria-labelledby="book-delete-title" aria-describedby="book-delete-message">
+      <form method="dialog" class="sheet">
+        <h2 id="book-delete-title">Удалить книгу?</h2>
+        <p id="book-delete-message"></p>
+        <button id="confirm-delete" value="delete">Удалить</button>
+        <button value="cancel" autofocus>Отмена</button>
       </form>
     </dialog>
     <p id="status" role="status" hidden></p>

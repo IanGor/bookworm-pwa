@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { pageGeometry } from '../web/geometry.js';
+import { isReducedWindow, pageGeometry } from '../web/geometry.js';
 
 const portrait = { width: 834, height: 1210, scale: 2 };
 const landscape = { width: 1210, height: 834, scale: 2 };
@@ -40,4 +40,13 @@ test('old preset keys keep their ordering and unknown values use defaults', () =
   assert.deepEqual(['tight', 'normal', 'loose'].map(spacing => pageGeometry({ ...portrait, spacing }).lineSpacing),
     [1.2, 1.4, 1.6]);
   assert.deepEqual(pageGeometry({ ...portrait, spacing: 'unknown', margins: 'unknown' }), pageGeometry(portrait));
+});
+
+test('window size detection tolerates system bars and screen rotation', () => {
+  assert.equal(isReducedWindow(834, 1170, 834, 1210), false);
+  assert.equal(isReducedWindow(1210, 810, 834, 1210), false);
+  assert.equal(isReducedWindow(1210, 730, 834, 1210), true);
+  assert.equal(isReducedWindow(690, 1180, 834, 1210), true);
+  assert.equal(isReducedWindow(910, 690, 834, 1210), true);
+  assert.equal(isReducedWindow(834, 1210, 0, 0), false);
 });

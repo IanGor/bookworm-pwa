@@ -151,7 +151,9 @@ test('theme contrast and stored settings survive reload', async ({ page }) => {
   await expect(settings.locator('[data-theme-value=amber]')).toHaveAttribute('aria-pressed', 'true');
   await settings.locator('summary').tap();
   for (const [id, value] of Object.entries({ font: 'Literata', columns: '2', margins: 'wide', 'line-spacing': 'loose' })) {
-    await expect(settings.locator('#' + id)).toHaveValue(value);
+    const control = settings.locator('#' + id);
+    if (id === 'font') await expect(control).toHaveValue(value);
+    else await expect(control.locator('input[value="' + value + '"]')).toBeChecked();
   }
 
   const pairs = [
@@ -159,7 +161,7 @@ test('theme contrast and stored settings survive reload', async ({ page }) => {
     ['page-ink', 'page'], ['page-muted', 'page'], ['page-muted', 'page-panel'],
     ['accent', 'background'], ['accent', 'surface'], ['on-accent', 'accent'], ['danger', 'background'],
   ];
-  for (const theme of ['day', 'night', 'light-amber', 'amber', 'auto']) {
+  for (const theme of ['day', 'night', 'sepia', 'light-amber', 'amber', 'auto']) {
     await settings.locator('[data-theme-value="' + theme + '"]').tap();
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme === 'auto' ? 'day' : theme);
     await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bookworm-settings')).theme)).toBe(theme);
@@ -168,6 +170,10 @@ test('theme contrast and stored settings survive reload', async ({ page }) => {
       return Object.fromEntries([...style].filter(key => key.startsWith('--')).map(key => [key.slice(2), style.getPropertyValue(key).trim()]));
     });
     for (const pair of pairs) expect(contrast(pair.map(key => colors[key])), theme + ' ' + pair.join('/')).toBeGreaterThanOrEqual(4.5);
+    await expect(page.locator('meta[name=theme-color][media*="light"]')).toHaveAttribute('content', colors.background);
+    if (theme !== 'auto') {
+      await expect(page.locator('meta[name=theme-color][media*="dark"]')).toHaveAttribute('content', colors.background);
+    }
     for (const surface of ['background', 'surface']) {
       expect(contrast([colors['control-edge'], colors[surface]]), theme + ' control/' + surface).toBeGreaterThanOrEqual(3);
     }
@@ -176,6 +182,9 @@ test('theme contrast and stored settings survive reload', async ({ page }) => {
   await page.locator('#library-settings').tap();
   await expect(settings.locator('[data-theme-value=auto]')).toHaveAttribute('aria-pressed', 'true');
   await expect(settings.locator('#size-readout')).toHaveText('26');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
+  await expect(page.locator('meta[name=theme-color][media*="dark"]')).toHaveAttribute('content', '#201f1b');
 });
 
 test('installed assets and library reopen offline after rotation', async ({ context, page }) => {
@@ -194,6 +203,7 @@ test('installed assets and library reopen offline after rotation', async ({ cont
   await simulateInsets(page, safe);
   await auditControls(page, page.locator('#library'), safe);
   await page.locator('.book-actions').tap();
+  await page.locator('#action-info').tap();
   const info = page.locator('#book-info');
   await expect(info).toBeVisible();
   await auditControls(page, info, safe);
@@ -207,3 +217,108 @@ test('installed assets and library reopen offline after rotation', async ({ cont
   await expect.poll(() => canvas.evaluate(element => element.height)).toBe((834 - 24 - 20) * 2);
   await expect(canvas).toBeVisible();
 });
+
+for (const viewport of scenarios.slice(0, 2)) {
+  test('standalone chrome, window controls and panels at ' + viewport.width, async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+    await page.setViewportSize(viewport);
+    await page.addInitScript(({ width, height }) => {
+      Object.defineProperties(screen, {
+        width: { get: () => width },
+        height: { get: () => height },
+      });
+    }, viewport);
+    await page.goto('/?standalone=test');
+    const root = page.locator('html');
+    const landscape = viewport.width > viewport.height;
+    const safe = insets(landscape);
+    await simulateInsets(page, safe);
+    await expect(root).toHaveAttribute('data-standalone', '');
+    await expect(root).not.toHaveAttribute('data-window-controls');
+    await expect(page.locator('meta[name=viewport]')).toHaveAttribute('content', /viewport-fit=cover/);
+    await expect(page.locator('meta[name=apple-mobile-web-app-capable]')).toHaveAttribute('content', 'yes');
+    await expect(page.locator('meta[name=mobile-web-app-capable]')).toHaveAttribute('content', 'yes');
+    await expect(page.locator('meta[name=apple-mobile-web-app-status-bar-style]')).toHaveAttribute('content', 'default');
+    expect(await (await page.request.get('/manifest.webmanifest')).json()).toMatchObject({
+      display: 'standalone', display_override: ['standalone'], background_color: '#f7f3eb', theme_color: '#f7f3eb',
+    });
+
+    const opaque = async selector => {
+      expect(await page.locator(selector).evaluate(element => {
+        const { backgroundColor, backdropFilter, webkitBackdropFilter } = getComputedStyle(element);
+        return [backgroundColor, backdropFilter ?? webkitBackdropFilter];
+      })).toEqual(['rgb(247, 243, 235)', 'none']);
+    };
+    await opaque('.library-header');
+    await page.locator('#files').setInputFiles(books[0]);
+    const canvas = page.locator('#page');
+    const status = page.locator('#status');
+    await expect(canvas).toBeVisible();
+    await expect(status).toBeHidden();
+    await expect(canvas).toHaveAttribute('aria-label', /^Страница 1 из/);
+    await page.touchscreen.tap(viewport.width / 2, viewport.height * .75);
+    await expect(canvas).toHaveAttribute('aria-label', /^Страница 2 из/);
+    await expect.poll(() => page.evaluate(async () => {
+      const { books } = await import('/db.js');
+      return (await books())[0].position;
+    })).not.toEqual([0, 0]);
+    await page.touchscreen.tap(viewport.width / 2, viewport.height / 2);
+    const back = page.locator('#back');
+    await expect(back).toBeVisible();
+    await opaque('#reader-header');
+    const initial = await back.boundingBox();
+    expect(initial.y).toBeGreaterThanOrEqual(safe.top);
+    const panels = [
+      ['#reader-settings', '#settings'],
+      ['#toc-button', '#reader-dialog'],
+    ];
+    for (const [trigger, id] of panels) {
+      const button = page.locator(trigger);
+      await button.tap();
+      const panel = page.locator(id);
+      const close = panel.getByRole('button', { name: 'Закрыть' });
+      await expect(close).toBeVisible();
+      const box = await panel.boundingBox();
+      const anchor = await button.boundingBox();
+      const control = await close.boundingBox();
+      expect(box.width).toBeLessThanOrEqual(420);
+      expect(control.x + control.width).toBeGreaterThan(box.x + box.width - 22);
+      expect(control.y).toBeLessThan(box.y + 22);
+      if (landscape) {
+        expect(box.y).toBeCloseTo(anchor.y + anchor.height + 8, 0);
+        expect(box.x + box.width).toBeCloseTo(anchor.x + anchor.width, 0);
+      } else {
+        expect(box.y + box.height).toBeCloseTo(viewport.height - safe.bottom - 16, 0);
+      }
+      await close.tap();
+    }
+
+    async function waitForLayout(height) {
+      await expect(canvas).toHaveJSProperty('height', (height - safe.top - safe.bottom) * 2);
+      await expect(status).toBeHidden();
+    }
+    const reduced = { width: 580, height: 760 };
+    await page.setViewportSize(reduced);
+    await expect(root).toHaveAttribute('data-window-controls', '');
+    expect((await back.boundingBox()).x - initial.x).toBe(76);
+    await waitForLayout(reduced.height);
+    await page.locator('#reader-settings').tap();
+    const sheet = page.locator('#settings');
+    await expect(sheet).not.toHaveClass(/anchored-panel/);
+    await sheet.getByRole('button', { name: 'Закрыть' }).tap();
+    await page.setViewportSize(viewport);
+    await expect(root).not.toHaveAttribute('data-window-controls');
+    expect((await back.boundingBox()).x).toBe(initial.x);
+    await waitForLayout(viewport.height);
+    await back.tap();
+    await expect(page.locator('#library')).toBeVisible();
+
+    await page.setViewportSize(reduced);
+    await page.goto('/');
+    await expect(root).not.toHaveAttribute('data-standalone');
+    await expect(root).not.toHaveAttribute('data-window-controls');
+    expect(errors).toEqual([]);
+  });
+}

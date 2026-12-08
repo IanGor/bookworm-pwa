@@ -5,7 +5,7 @@ const baseURL = 'http://127.0.0.1:' + port;
 
 export default defineConfig({
   testDir: './tests',
-  testMatch: process.env.BOOKWORM_SCREENS ? '**/screens.spec.js' : '**/reader.spec.js',
+  testMatch: process.env.BOOKWORM_SCREENS ? '**/screens.spec.js' : ['**/reader.spec.js', '**/library.spec.js'],
   timeout: 60_000,
   use: {
     baseURL,

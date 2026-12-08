@@ -35,7 +35,9 @@ export async function observeReader(page) {
 export async function configure(page, values) {
   const count = await page.evaluate(() => window.readerFrames.length);
   for (const [key, value] of Object.entries(values)) {
-    await page.locator('#' + (key === 'lineSpacing' ? 'line-spacing' : key)).selectOption(value);
+    const control = page.locator('#' + (key === 'lineSpacing' ? 'line-spacing' : key));
+    if (await control.evaluate(element => element.matches('select'))) await control.selectOption(value);
+    else await control.locator('input[value="' + value + '"]').check();
   }
   await expect.poll(() => page.evaluate(keys => {
     const saved = JSON.parse(localStorage.getItem('bookworm-settings') ?? '{}');

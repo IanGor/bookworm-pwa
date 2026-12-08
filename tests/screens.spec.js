@@ -11,9 +11,9 @@ for (const landscape of [false, true]) {
     const viewport = landscape ? { width: 1210, height: 834 } : { width: 834, height: 1210 };
     await page.setViewportSize(viewport);
     await observeReader(page);
-    await page.goto('/');
+    await page.goto(phase === 'ipados-after' ? '/?standalone=test' : '/');
     const safe = insets(landscape);
-    if (phase === 'after') {
+    if (phase === 'after' || phase.startsWith('ipados-')) {
       await simulateInsets(page, safe);
     } else {
       // Substitute native env() in the original stylesheet to simulate the same iPad.
@@ -25,6 +25,7 @@ for (const landscape of [false, true]) {
     mkdirSync(directory, { recursive: true });
     const shots = [];
     const snap = async name => {
+      if (phase.startsWith('ipados-') && !['empty', 'library', 'controls', 'navigation', 'settings', 'layout', 'selection'].includes(name)) return;
       const prefix = phase + '-' + orientation + '-' + name;
       const png = info.outputPath(prefix + '.png');
       await page.screenshot({ path: png, animations: 'disabled' });

@@ -82,3 +82,43 @@ BOOKWORM_SCREENS=after npx playwright test tests/screens.spec.js --project=webki
 ```
 
 Сценарий снимков использует ImageMagick (`magick`). Для исходной серии задайте `BOOKWORM_SCREENS=before` и `BOOKWORM_DIST` с абсолютным путём к распакованному `git archive 22ba6b2`.
+
+## Задание 2. Установленный Bookworm на iPadOS 26–27
+
+### Строка состояния
+
+Safari 26 открывает добавленные сайты как Home Screen web apps, когда пользователь выбирает «Открыть как веб-приложение». В документации Apple тег `default` оставляет контент ниже системной строки, а `black-translucent` позволяет странице рисоваться под ней. Для Bookworm выбран `default`. В отчёте WebKit о Home Screen на 26.1 Apple отнесла поведение края к Safari. Системные release notes iPadOS 27 отмечают исправление размытой строки состояния в приложениях в целом. Подтверждения, что это закрывает именно случай установленного веб-приложения Bookworm, в release notes Safari 26–27 нет. [WebKit 26](https://webkit.org/blog/17333/webkit-features-in-safari-26-0/) · [Метатеги Apple](https://developer.apple.com/library/archive/documentation/AppleApplications/Reference/SafariHTMLRef/Articles/MetaTags.html) · [WebKit 300445](https://bugs.webkit.org/show_bug.cgi?id=300445) · [WebKit 301994](https://bugs.webkit.org/show_bug.cgi?id=301994) · [Apple Developer Forums](https://developer.apple.com/forums/thread/798014) · [iPadOS 27 Release Notes](https://developer.apple.com/documentation/ios-ipados-release-notes/ios-ipados-27-release-notes) · [Safari Release Notes](https://developer.apple.com/documentation/safari-release-notes)
+
+`viewport-fit=cover` оставляет под контролем страницы все четыре края. Фон полноширинных панелей сплошной, верхняя и боковые зоны защищены `env(safe-area-inset-*, 0px)`. Два метатега `theme-color` задают стартовые цвета для светлой и тёмной системной темы. При ручном выборе оба тега обновляются из палитры вместе с фоном панели. Манифест задаёт `standalone` и светлый стартовый фон. Цвет нативной строки и её содержимого зависит от Safari и iPadOS. [Руководство WebKit по safe area](https://webkit.org/blog/7929/designing-websites-for-iphone-x/) · [Safari 27.1](https://webkit.org/blog/18486/webkit-features-for-safari-27-1/)
+
+### Системные кнопки окна
+
+`navigator.windowControlsOverlay` и `env(titlebar-area-*)` относятся к Window Controls Overlay, который Safari не реализует. `safe-area-inset-*` учитывает области, которые публикует WebKit. Для кнопок окна Home Screen iPadOS отдельного документированного значения в этих переменных нет. Документация Apple о полосе с кнопками описывает нативные приложения. [Спецификация и совместимость WCO](https://wicg.github.io/window-controls-overlay/) · [Apple WWDC25 о кнопках окна](https://developer.apple.com/videos/play/wwdc2025/208/?time=905) · [Полевые наблюдения об iPadOS 26](https://github.com/joe-bell/skills/blob/main/skills/apple-web-app/references/ios-26-notes.md#ipados-26-windows)
+
+В установленном приложении на iPad верхняя строка библиотеки и читалки получает дополнительные 76 CSS px слева, если короткая или длинная сторона окна меньше соответствующей стороны экрана больше чем на 64 px. Допуск нужен для системных полос и небольших расхождений размеров. При полноэкранных размерах и в Safari дополнительный отступ равен нулю. Эвристика пересчитывается после изменения размеров. Почти полноэкранное окно с активными системными кнопками может совпасть по геометрии с полноэкранным режимом. Проверка физического iPad с iPadOS 26 и 27, в том числе Stage Manager, остаётся открытой.
+
+### Интерфейс и сценарии
+
+В библиотеке крупный заголовок переходит в компактный при прокрутке. Поиск по названию и автору работает вместе с фильтром. Карточка продолжения чтения и книжная сетка учитывают поля. Долгое нажатие, контекстное действие с клавиатуры или кнопка «⋯» открывают команды книги. Удаление подтверждается отдельным листом.
+
+В читалке верхние действия и нижняя полоса прогресса скрыты до касания центра. Обе панели проявляются за 220 мс. «Аа» и навигация привязаны к кнопкам в широком альбомном окне и открываются как нижние листы в компактном. Панели используют системный шрифт и шкалу в `rem` от стиля `-apple-system-body` на iPad и iPhone. Интерфейс поддерживает клавиатурный фокус и настройку сокращения движения. Настройки чтения включают сегменты для колонок, полей и интервала, переключатель бионического чтения, степпер кегля и выбор темы. Книжные шрифты продолжают рисоваться движком. Меню выделения выводит команды в горизонтальной капсуле. [Apple HIG о листах](https://developer.apple.com/design/human-interface-guidelines/sheets) · [Apple HIG о всплывающих панелях](https://developer.apple.com/design/human-interface-guidelines/popovers) · [WebKit о Dynamic Type](https://webkit.org/blog/3709/using-the-system-font-in-web-content/)
+
+| Экран | 834×1210 | 1210×834 |
+|---|---|---|
+| Пустая библиотека | [до](screens/ipados-before-portrait-empty.webp) / [после](screens/ipados-after-portrait-empty.webp) | [до](screens/ipados-before-landscape-empty.webp) / [после](screens/ipados-after-landscape-empty.webp) |
+| Книжная сетка | [до](screens/ipados-before-portrait-library.webp) / [после](screens/ipados-after-portrait-library.webp) | [до](screens/ipados-before-landscape-library.webp) / [после](screens/ipados-after-landscape-library.webp) |
+| Панели читалки | [до](screens/ipados-before-portrait-controls.webp) / [после](screens/ipados-after-portrait-controls.webp) | [до](screens/ipados-before-landscape-controls.webp) / [после](screens/ipados-after-landscape-controls.webp) |
+| Аа | [до](screens/ipados-before-portrait-settings.webp) / [после](screens/ipados-after-portrait-settings.webp) | [до](screens/ipados-before-landscape-settings.webp) / [после](screens/ipados-after-landscape-settings.webp) |
+| Вёрстка | [до](screens/ipados-before-portrait-layout.webp) / [после](screens/ipados-after-portrait-layout.webp) | [до](screens/ipados-before-landscape-layout.webp) / [после](screens/ipados-after-landscape-layout.webp) |
+| Навигация | [до](screens/ipados-before-portrait-navigation.webp) / [после](screens/ipados-after-portrait-navigation.webp) | [до](screens/ipados-before-landscape-navigation.webp) / [после](screens/ipados-after-landscape-navigation.webp) |
+| Выделение | [до](screens/ipados-before-portrait-selection.webp) / [после](screens/ipados-after-portrait-selection.webp) | [до](screens/ipados-before-landscape-selection.webp) / [после](screens/ipados-after-landscape-selection.webp) |
+
+Исходные снимки этой серии сделаны со сборки задания 1 (`5049ba4` в `gh-pages`). Новые снимки сделаны в Playwright WebKit с сенсорным вводом и имитацией safe area. Локальный `?standalone=test` включает standalone-ветку для тестов. Размеры окна и экрана задаются отдельно, чтобы проверить полноэкранный запуск, уменьшение окна и обычный Safari. Playwright проверяет веб-часть шапки и геометрию панелей. Нативное оформление строки состояния и положение системных кнопок остаются за пределами этой эмуляции.
+
+Для новой серии снимков после `./build.sh`:
+
+```sh
+BOOKWORM_SCREENS=ipados-after npx playwright test --project=webkit
+```
+
+Для исходной серии распакуйте `git archive 5049ba4` во временный каталог, укажите его абсолютный путь в `BOOKWORM_DIST` и задайте `BOOKWORM_SCREENS=ipados-before`.
