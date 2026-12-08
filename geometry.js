@@ -39,3 +39,13 @@ export function pageGeometry({ width, height, size = DEFAULT_SIZE, columns = 1,
     charactersPerLine: (pageWidth - 2 * horizontalMargin) / (fontSize * averageAdvance),
   };
 }
+
+// A small height deficit can be the system status or menu bar in full screen.
+export function isReducedWindow(width, height, screenWidth, screenHeight) {
+  if (!screenWidth || !screenHeight) return false;
+  const [shortEdge, longEdge] = [width, height].sort((a, b) => a - b);
+  const [screenShort, screenLong] = [screenWidth, screenHeight].sort((a, b) => a - b);
+  const tolerance = 64;
+  return shortEdge <= screenShort + tolerance && longEdge <= screenLong + tolerance &&
+    (screenShort - shortEdge > tolerance || screenLong - longEdge > tolerance);
+}

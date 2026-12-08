@@ -1,6 +1,6 @@
 import { bookFile, customFonts, latestReport, saveBook, saveFonts, saveReport } from './db.js';
 import { importBooks, listBooks, setupLibrary } from './library.js';
-import { DEFAULT_SIZE, pageGeometry } from './geometry.js';
+import { DEFAULT_SIZE, isReducedWindow, pageGeometry } from './geometry.js';
 
 const byId = id => document.getElementById(id);
 const library = byId('library');
@@ -11,9 +11,20 @@ const canvas = byId('page');
 const context = canvas.getContext('2d', { alpha: false });
 const fileInput = byId('files');
 const status = byId('status');
+const root = document.documentElement;
 const settingsDialog = byId('settings');
+const settingsForm = settingsDialog.querySelector('form');
+const segments = ['columns', 'margins', 'line-spacing'];
 const readerDialog = byId('reader-dialog');
 const mediaTheme = matchMedia('(prefers-color-scheme: dark)');
+const standaloneMode = matchMedia('(display-mode: standalone)');
+const widePanel = matchMedia('(min-width: 760px) and (orientation: landscape)');
+const standaloneTest = new URLSearchParams(location.search).get('standalone') === 'test' &&
+  ['localhost', '127.0.0.1'].includes(location.hostname);
+const iPad = /iPad/.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+root.toggleAttribute('data-apple-mobile', iPad || /iPhone|iPod/.test(navigator.userAgent));
+const panelAnchors = new Map();
 const storedTheme = localStorage.getItem('bookworm-dark');
 const defaults = {
   font: 'PT Serif', size: Number(localStorage.getItem('bookworm-font-size')) || DEFAULT_SIZE,
@@ -109,11 +120,55 @@ function geometry() {
   };
 }
 
+function updateWindowChrome() {
+  const installed = standaloneTest || standaloneMode.matches || navigator.standalone === true;
+  root.toggleAttribute('data-standalone', installed);
+  const windowed = installed && (iPad || standaloneTest) &&
+    isReducedWindow(innerWidth, innerHeight, screen.width, screen.height);
+  root.toggleAttribute('data-window-controls', windowed);
+}
+
+function positionPanel(dialog, anchor) {
+  const anchored = Boolean(anchor && widePanel.matches);
+  dialog.classList.toggle('anchored-panel', anchored);
+  if (!anchored) return;
+  const target = anchor.getBoundingClientRect();
+  dialog.style.setProperty('--anchor-top', target.bottom + 8 + 'px');
+  dialog.style.setProperty('--anchor-end', innerWidth - target.right + 'px');
+}
+
+function openPanel(dialog, anchor) {
+  panelAnchors.set(dialog, anchor);
+  positionPanel(dialog, anchor);
+  dialog.showModal();
+}
+
+function updateViewport() {
+  updateWindowChrome();
+  for (const [dialog, anchor] of panelAnchors) {
+    if (dialog.open) positionPanel(dialog, anchor);
+  }
+}
+
+standaloneMode.addEventListener('change', updateViewport);
+window.addEventListener('resize', updateViewport);
+window.addEventListener('pageshow', updateViewport);
+for (const dialog of [settingsDialog, readerDialog]) {
+  dialog.addEventListener('click', event => {
+    if (event.target !== dialog) return;
+    const rect = dialog.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientX > rect.right ||
+        event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
+  });
+}
+
 function updateAppearance() {
-  const root = document.documentElement;
   root.dataset.theme = settings.theme === 'auto' ? (mediaTheme.matches ? 'night' : 'day') : settings.theme;
   const colors = getComputedStyle(root);
-  document.querySelector('meta[name=theme-color]').content = colors.getPropertyValue('--background').trim();
+  const chrome = colors.getPropertyValue('--background').trim();
+  for (const meta of document.querySelectorAll('meta[name=theme-color]')) {
+    meta.content = settings.theme === 'auto' ? meta.dataset.systemColor : chrome;
+  }
   palette = Uint32Array.from(['--page', '--page-ink', '--page-muted', '--page-panel', '--page-accent'],
     name => Number.parseInt(colors.getPropertyValue(name).trim().slice(1), 16));
   paper.style.setProperty('--reading-brightness', settings.brightness / 100);
@@ -177,7 +232,6 @@ function bookmarkAtPosition() {
 function updateBookmark() {
   const marked = bookmarkAtPosition() >= 0;
   byId('bookmark').setAttribute('aria-pressed', String(marked));
-  byId('bookmark').textContent = marked ? 'В закладках' : 'Закладка';
 }
 async function paint(frame, persist = true) {
   const { width, height, parts } = frame;
@@ -194,7 +248,7 @@ async function paint(frame, persist = true) {
   image = frame;
   const percent = Math.min(100, Math.round(frame.end * 100 / frame.count));
   updatePageLabels(frame, percent);
-  byId('progress').textContent = [percent + '%', frame.time].filter(Boolean).join(' · ');
+  showProgress(frame.location, percent);
   byId('scrubber').max = frame.limit;
   byId('scrubber').value = frame.location;
   canvas.setAttribute('aria-label', frame.scroll ? 'Прочитано ' + percent + '%' :
@@ -265,7 +319,7 @@ function saveSettings() {
   localStorage.setItem('bookworm-settings', JSON.stringify(settings));
 }
 
-function showSettings() {
+function showSettings(event) {
   if (busy || settingsDialog.open) return;
   const font = byId('font');
   font.replaceChildren(...[
@@ -276,15 +330,15 @@ function showSettings() {
   draftSize = settings.size;
   draftTheme = settings.theme;
   syncQuickSettings();
-  byId('columns').value = settings.columns;
+  settingsForm.elements.columns.value = String(settings.columns);
   byId('scroll').value = settings.scroll;
-  byId('margins').value = settings.margins;
-  byId('line-spacing').value = settings.lineSpacing;
+  settingsForm.elements.margins.value = settings.margins;
+  settingsForm.elements['line-spacing'].value = settings.lineSpacing;
   byId('bionic').checked = settings.bionic;
   byId('brightness').value = settings.brightness;
   byId('recent-report').hidden = !lastReport;
   byId('layout-settings').open = false;
-  settingsDialog.showModal();
+  openPanel(settingsDialog, event.currentTarget);
 }
 
 function syncQuickSettings() {
@@ -301,11 +355,11 @@ async function applySettings() {
   Object.assign(settings, {
     font: byId('font').value || settings.font,
     size: draftSize,
-    columns: Number(byId('columns').value),
+    columns: Number(settingsForm.elements.columns.value),
     scroll: byId('scroll').value === 'true',
     theme: draftTheme,
-    margins: byId('margins').value,
-    lineSpacing: byId('line-spacing').value,
+    margins: settingsForm.elements.margins.value,
+    lineSpacing: settingsForm.elements['line-spacing'].value,
     bionic: byId('bionic').checked,
     brightness: Number(byId('brightness').value),
   });
@@ -365,10 +419,10 @@ async function installFonts(files) {
   byId('font').value = fonts[0].id;
 }
 
-function showReaderDialog(title, body) {
+function showReaderDialog(title, body, anchor) {
   byId('reader-dialog-title').textContent = title;
   byId('reader-dialog-content').replaceChildren(body);
-  readerDialog.showModal();
+  openPanel(readerDialog, anchor);
 }
 
 function showToc() {
@@ -453,7 +507,7 @@ function showToc() {
   panel.append(subtitle, tabs, list);
   readerDialog.classList.add('reader-navigation');
   display(primary);
-  showReaderDialog(active.title, panel);
+  showReaderDialog(active.title, panel, byId('toc-button'));
   list.querySelector('[aria-current]')?.scrollIntoView({ block: 'center' });
 }
 
@@ -632,14 +686,19 @@ byId('type-larger').onclick = () => { draftSize = Math.min(46, draftSize + 2); s
 for (const tile of settingsDialog.querySelectorAll('[data-theme-value]')) {
   tile.onclick = () => { draftTheme = tile.dataset.themeValue; syncQuickSettings(); queueSettings(); };
 }
+function showProgress(location, percent) {
+  const position = image.scroll ? '' : 'Стр. ' + (location + 1);
+  byId('progress').textContent = [percent + '%', position, image.time].filter(Boolean).join(' · ');
+}
+
 byId('scrubber').oninput = event => {
   const value = Number(event.target.value);
   const percent = Math.round(Math.min(image.count, value + image.stride * image.parts.length) * 100 / image.count);
-  byId('progress').textContent = percent + '%';
+  showProgress(value, percent);
 };
 byId('scrubber').onchange = event => go(Number(event.target.value));
 settingsDialog.onclose = queueSettings;
-for (const id of ['font', 'columns', 'scroll', 'margins', 'line-spacing', 'bionic']) {
+for (const id of ['font', 'scroll', 'bionic', ...segments]) {
   byId(id).onchange = queueSettings;
 }
 byId('font-files').onchange = event => {
@@ -876,6 +935,7 @@ new ResizeObserver(() => {
 }).observe(paper);
 
 setupLibrary(openBook, run);
+updateViewport();
 updateAppearance();
 void run(async () => {
   ownFonts = await customFonts() ?? [];

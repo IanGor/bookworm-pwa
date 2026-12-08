@@ -2,6 +2,12 @@ import { addBook, books, deleteBook, saveBook } from './db.js';
 
 const byId = id => document.getElementById(id);
 const info = byId('book-info');
+const actions = byId('book-actions-sheet');
+const deleteSheet = byId('book-delete-sheet');
+let records = [];
+let menuBook;
+let menuPressTarget;
+let pendingDelete;
 let edit;
 let requests;
 let objectUrls = [];
@@ -51,28 +57,82 @@ function bookButton(book, resume = false) {
   progress.textContent = [book.percent ? book.percent + '%' : 'Новая', book.finished ? 'Прочитано' : ''].filter(Boolean).join(' · ');
   details.append(title, author, progress);
   button.append(cover(book), details);
-  button.onclick = () => run(() => open(book), 'Открываем книгу…');
+  let press;
+  let suppressClick = false;
+  function endPress() {
+    clearTimeout(press?.timer);
+    press = undefined;
+  }
+  button.onpointerdown = event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    suppressClick = false;
+    const { pointerId, clientX: x, clientY: y } = event;
+    press = { pointerId, x, y, timer: setTimeout(() => {
+      press = undefined;
+      if (!button.isConnected) return;
+      suppressClick = true;
+      showActions(book, button, { x, y });
+    }, 500) };
+  };
+  button.onpointermove = event => {
+    if (press?.pointerId === event.pointerId &&
+        Math.hypot(event.clientX - press.x, event.clientY - press.y) > 10) endPress();
+  };
+  button.onpointerup = button.onpointercancel = button.onpointerleave = endPress;
+  button.onclick = event => {
+    if (suppressClick && event.detail > 0) {
+      suppressClick = false;
+      return;
+    }
+    void run(() => open(book), 'Открываем книгу…');
+  };
   button.oncontextmenu = event => {
     event.preventDefault();
-    showInfo(book);
+    if (event.button === 2 || event.pointerType === 'mouse') {
+      endPress();
+      showActions(book, button, { x: event.clientX, y: event.clientY });
+    }
+  };
+  button.onkeydown = event => {
+    if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+      event.preventDefault();
+      showActions(book, button);
+    }
   };
   return button;
 }
 
-export async function listBooks() {
-  const records = (await books()).sort((a, b) => b.lastOpened - a.lastOpened);
-  const visible = byId('filter').checked ? records.filter(book => !book.finished) : records;
+function syncLibraryHeader() {
+  if (byId('library').hidden) return;
+  const header = document.querySelector('.library-header');
+  const collapsed = byId('library-title').getBoundingClientRect().bottom <= header.getBoundingClientRect().bottom;
+  header.toggleAttribute('data-collapsed', collapsed);
+}
+
+function renderBooks() {
+  const focused = document.activeElement;
+  const focusedItem = focused?.closest('#books li');
+  const focusedResume = focused?.matches('.resume-book');
+  const query = byId('book-search').value.trim().toLocaleLowerCase('ru');
+  const terms = query ? query.split(/\s+/) : [];
+  const hideFinished = byId('filter').value === 'true';
+  const visible = records.filter(book => {
+    const searchable = (book.title + ' ' + book.author).toLocaleLowerCase('ru');
+    return (!hideFinished || !book.finished) && terms.every(term => searchable.includes(term));
+  });
   for (const url of objectUrls) URL.revokeObjectURL(url);
   objectUrls = [];
   const items = visible.map(book => {
     const item = document.createElement('li');
-    const actions = document.createElement('button');
-    actions.type = 'button';
-    actions.className = 'book-actions';
-    actions.textContent = '⋯';
-    actions.setAttribute('aria-label', 'Сведения о книге «' + book.title + '»');
-    actions.onclick = () => showInfo(book);
-    item.append(bookButton(book), actions);
+    item.dataset.bookId = book.id;
+    const menuButton = document.createElement('button');
+    menuButton.type = 'button';
+    menuButton.className = 'book-actions';
+    menuButton.textContent = '⋯';
+    menuButton.setAttribute('aria-label', 'Действия с книгой «' + book.title + '»');
+    menuButton.setAttribute('aria-haspopup', 'dialog');
+    menuButton.onclick = () => showActions(book, menuButton);
+    item.append(bookButton(book), menuButton);
     return item;
   });
   const current = visible.find(book => book.percent > 0 && book.percent < 100 && !book.finished);
@@ -80,10 +140,24 @@ export async function listBooks() {
   resume.replaceChildren(...(current ? [bookButton(current, true)] : []));
   resume.hidden = !current;
   byId('books').replaceChildren(...items);
-  byId('empty').hidden = visible.length > 0;
-  byId('empty').querySelector('p').textContent = records.length ? 'Все книги скрыты фильтром' : 'Пока нет книг';
-  byId('empty').querySelector('small').hidden = records.length > 0;
+  const empty = byId('empty');
+  empty.hidden = visible.length > 0;
+  empty.querySelector('p').textContent = !records.length ? 'Пока нет книг' :
+    query ? 'Книги не найдены' : 'Нет непрочитанных книг';
+  empty.querySelector('small').hidden = records.length > 0;
   byId('filter-row').hidden = records.length === 0;
+  if (focusedItem || focusedResume) {
+    const retainedItem = focusedItem && items.find(item => item.dataset.bookId === focusedItem.dataset.bookId);
+    const retained = focusedResume ? resume.firstElementChild :
+      retainedItem?.querySelector(focused.matches('.book') ? '.book' : '.book-actions');
+    (retained ?? (records.length ? byId('book-search') : byId('import'))).focus({ preventScroll: true });
+  }
+  syncLibraryHeader();
+}
+
+export async function listBooks() {
+  records = (await books()).sort((a, b) => b.lastOpened - a.lastOpened);
+  renderBooks();
 }
 
 export async function importBooks(files, read) {
@@ -117,6 +191,31 @@ export async function importBooks(files, read) {
 function infoStatus(message = '') {
   byId('info-status').hidden = !message;
   byId('info-status').textContent = message;
+}
+
+function showActions(book, trigger, point) {
+  if (actions.open) return;
+  menuBook = book;
+  menuPressTarget = undefined;
+  const bounds = trigger.getBoundingClientRect();
+  const { x, y } = point ?? { x: bounds.right, y: bounds.bottom };
+  byId('book-actions-title').textContent = book.title;
+  actions.style.setProperty('--menu-x', x + 'px');
+  actions.style.setProperty('--menu-y', y + 'px');
+  trigger.focus({ preventScroll: true });
+  actions.showModal();
+  const height = actions.offsetHeight;
+  actions.style.setProperty('--menu-height', height + 'px');
+  if (y + height > window.innerHeight - 36) {
+    actions.style.setProperty('--menu-y', (point?.y ?? bounds.top) - height - 12 + 'px');
+  }
+}
+
+function confirmDeletion(book) {
+  pendingDelete = book.id;
+  byId('book-delete-message').textContent = '«' + book.title + '» будет удалена из библиотеки.';
+  deleteSheet.returnValue = 'cancel';
+  deleteSheet.showModal();
 }
 
 function showInfo(book) {
@@ -209,19 +308,48 @@ async function searchInfo() {
 export function setupLibrary(openBook, runAction) {
   open = openBook;
   run = runAction;
-  byId('filter').checked = localStorage.getItem('bookworm-filter') === 'true';
-  byId('filter').onchange = () => {
-    localStorage.setItem('bookworm-filter', byId('filter').checked);
-    void run(listBooks);
+  const filter = byId('filter');
+  filter.value = String(localStorage.getItem('bookworm-filter') === 'true');
+  filter.onchange = () => {
+    localStorage.setItem('bookworm-filter', filter.value);
+    renderBooks();
   };
+  byId('book-search').oninput = renderBooks;
+  window.addEventListener('scroll', syncLibraryHeader, { passive: true });
+  window.addEventListener('resize', syncLibraryHeader);
+  actions.onpointerdown = event => { menuPressTarget = event.target; };
+  actions.addEventListener('click', event => {
+    const target = menuPressTarget;
+    menuPressTarget = undefined;
+    // A long touch can end with a click retargeted to the newly opened dialog.
+    if (event.detail > 0 && !target) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    } else if (target === actions && event.target === actions) {
+      actions.close();
+    }
+  }, { capture: true });
+  byId('action-info').onclick = () => {
+    actions.close();
+    showInfo(menuBook);
+  };
+  byId('action-delete').onclick = () => {
+    actions.close();
+    confirmDeletion(menuBook);
+  };
+  byId('info-cancel').onclick = () => info.close('cancel');
   byId('info-search').onclick = () => void searchInfo();
   byId('info-reset').onclick = () => {
     byId('info-title').value = edit.sourceTitle;
     byId('info-author').value = edit.sourceAuthor;
     delete edit.cover;
   };
-  byId('info-delete').onclick = () => {
-    if (confirm('Удалить «' + edit.title + '» из этой библиотеки?')) info.close('delete');
+  byId('info-delete').onclick = () => confirmDeletion(edit);
+  deleteSheet.onclose = () => {
+    if (deleteSheet.returnValue !== 'delete') return;
+    const id = pendingDelete;
+    if (info.open) info.close('cancel');
+    void run(async () => { await deleteBook(id); await listBooks(); });
   };
   info.onclose = () => {
     requests?.abort();
@@ -230,8 +358,6 @@ export function setupLibrary(openBook, runAction) {
       edit.author = byId('info-author').value.trim();
       edit.finished = byId('info-finished').checked;
       void run(async () => { await saveBook(edit); await listBooks(); });
-    } else if (info.returnValue === 'delete') {
-      void run(async () => { await deleteBook(edit.id); await listBooks(); });
     }
   };
 }
