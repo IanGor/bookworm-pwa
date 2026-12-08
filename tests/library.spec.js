@@ -26,7 +26,7 @@ test('library title collapses, and search respects the persisted reading filter'
   const settings = page.locator('#library-settings');
   const full = await settings.boundingBox();
   await page.evaluate(() => {
-    document.documentElement.dataset.standalone = '';
+    document.documentElement.dataset.standaloneTest = '';
     document.documentElement.dataset.windowControls = '';
   });
   await expect.poll(async () => (await settings.boundingBox()).x - full.x).toBe(76);

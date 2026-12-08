@@ -268,6 +268,7 @@ for (const viewport of scenarios.slice(0, 2)) {
     const back = page.locator('#back');
     await expect(back).toBeVisible();
     await opaque('#reader-header');
+    await expect(page.locator('#page-labels')).toHaveCSS('opacity', '0');
     const initial = await back.boundingBox();
     expect(initial.y).toBeGreaterThanOrEqual(safe.top);
     const panels = [
@@ -289,8 +290,20 @@ for (const viewport of scenarios.slice(0, 2)) {
       if (landscape) {
         expect(box.y).toBeCloseTo(anchor.y + anchor.height + 8, 0);
         expect(box.x + box.width).toBeCloseTo(anchor.x + anchor.width, 0);
+        const arrow = await panel.evaluate(node => parseFloat(getComputedStyle(node, '::after').right));
+        expect(box.x + box.width - arrow).toBeCloseTo(anchor.x + anchor.width / 2, 0);
       } else {
         expect(box.y + box.height).toBeCloseTo(viewport.height - safe.bottom - 16, 0);
+        expect(await panel.evaluate(node => getComputedStyle(node, '::before').height)).toBe('5px');
+      }
+      if (id === '#settings') {
+        await panel.locator('#layout-settings summary').tap();
+        for (const [group, minShare] of [['#columns', .4], ['#margins', .28]]) {
+          const track = await panel.locator(`${group} .segments`).boundingBox();
+          const active = await panel.locator(`${group} .segments input:checked + span`).boundingBox();
+          expect(active.width / track.width).toBeGreaterThanOrEqual(minShare);
+        }
+        await panel.locator('#layout-settings summary').tap();
       }
       await close.tap();
     }
@@ -307,6 +320,12 @@ for (const viewport of scenarios.slice(0, 2)) {
     await page.locator('#reader-settings').tap();
     const sheet = page.locator('#settings');
     await expect(sheet).not.toHaveClass(/anchored-panel/);
+    const size = sheet.getByRole('slider', { name: 'Размер текста' });
+    const brightness = sheet.getByRole('slider', { name: 'Яркость' });
+    await size.fill('26');
+    await brightness.fill('80');
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bookworm-settings'))))
+      .toMatchObject({ size: 26, brightness: 80 });
     await sheet.getByRole('button', { name: 'Закрыть' }).tap();
     await page.setViewportSize(viewport);
     await expect(root).not.toHaveAttribute('data-window-controls');

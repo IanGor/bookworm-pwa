@@ -102,11 +102,13 @@
 #book-search::placeholder { opacity: 1; color: var(--muted); }
 #book-search::-webkit-search-decoration { -webkit-appearance: none; }
 #filter {
+  appearance: none;
+  -webkit-appearance: none;
   max-width: 100%;
-  padding-inline: var(--space-3);
+  padding-inline: var(--space-3) 2.25rem;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: var(--surface);
+  background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='none' stroke='%23625e54' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E") no-repeat right 0.75rem center;
   color: var(--accent);
   font-weight: 600;
   cursor: pointer;

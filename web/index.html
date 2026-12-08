@@ -92,15 +92,15 @@
         <button id="clear" type="button" aria-label="Снять выделение">×</button>
       </div>
     </section>
-    <dialog id="settings" aria-labelledby="settings-title">
+    <dialog id="settings" tabindex="-1" aria-labelledby="settings-title">
       <form method="dialog" class="sheet">
-        <header><h2 id="settings-title">Оформление</h2><button class="sheet-close" value="close" aria-label="Закрыть" autofocus><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></header>
-        <div class="quick-type" role="group" aria-label="Размер текста">
-          <button id="type-smaller" type="button" aria-label="Уменьшить шрифт">А−</button>
-          <output id="size-readout"></output>
-          <button id="type-larger" type="button" aria-label="Увеличить шрифт">А+</button>
+        <header><h2 id="settings-title">Оформление</h2><button class="sheet-close" value="close" aria-label="Закрыть"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></header>
+        <div class="reading-sliders">
+          <label for="text-size"><span>Размер текста</span><output id="size-readout" for="text-size" aria-hidden="true"></output>
+            <input id="text-size" type="range" min="16" max="46">
+          </label>
+          <label for="brightness"><span>Яркость</span><input id="brightness" type="range" min="25" max="100"></label>
         </div>
-        <label class="brightness-row">Яркость <input id="brightness" type="range" min="25" max="100"></label>
         <div class="theme-choices" role="group" aria-label="Тема">
           <button type="button" data-theme-value="auto"><b>Аа</b>Система</button>
           <button type="button" data-theme-value="day"><b>Аа</b>Светлая</button>
@@ -147,8 +147,8 @@
         <p class="build-info">Сборка <code>__BUILD__</code> · <a class="license-link" href="./update.html">Проверить обновления</a></p>
       </form>
     </dialog>
-    <dialog id="reader-dialog" aria-labelledby="reader-dialog-title"><form method="dialog" class="sheet">
-      <header><h2 id="reader-dialog-title"></h2><button class="sheet-close" value="close" aria-label="Закрыть" autofocus><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></header>
+    <dialog id="reader-dialog" tabindex="-1" aria-labelledby="reader-dialog-title"><form method="dialog" class="sheet">
+      <header><h2 id="reader-dialog-title"></h2><button class="sheet-close" value="close" aria-label="Закрыть"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></header>
       <div id="reader-dialog-content"></div>
     </form></dialog>
     <dialog id="book-info" aria-labelledby="book-info-title">
