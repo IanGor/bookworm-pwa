@@ -23,6 +23,7 @@ const standaloneTest = new URLSearchParams(location.search).get('standalone') ==
   ['localhost', '127.0.0.1'].includes(location.hostname);
 const iPad = /iPad/.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+root.toggleAttribute('data-standalone-test', standaloneTest);
 root.toggleAttribute('data-apple-mobile', iPad || /iPhone|iPod/.test(navigator.userAgent));
 const panelAnchors = new Map();
 const storedTheme = localStorage.getItem('bookworm-dark');
@@ -135,12 +136,18 @@ function positionPanel(dialog, anchor) {
   const target = anchor.getBoundingClientRect();
   dialog.style.setProperty('--anchor-top', target.bottom + 8 + 'px');
   dialog.style.setProperty('--anchor-end', innerWidth - target.right + 'px');
+  if (dialog.open) {
+    const panel = dialog.getBoundingClientRect();
+    const fromRight = panel.right - (target.left + target.width / 2);
+    dialog.style.setProperty('--anchor-arrow', Math.max(12, Math.min(fromRight, panel.width - 12)) + 'px');
+  }
 }
 
 function openPanel(dialog, anchor) {
   panelAnchors.set(dialog, anchor);
-  positionPanel(dialog, anchor);
   dialog.showModal();
+  dialog.focus({ preventScroll: true });
+  positionPanel(dialog, anchor);
 }
 
 function updateViewport() {
@@ -320,7 +327,7 @@ function saveSettings() {
 }
 
 function showSettings(event) {
-  if (busy || settingsDialog.open) return;
+  if (settingsDialog.open) return;
   const font = byId('font');
   font.replaceChildren(...[
     ...builtIn.map(name => new Option(name, name)),
@@ -343,8 +350,7 @@ function showSettings(event) {
 
 function syncQuickSettings() {
   byId('size-readout').textContent = draftSize;
-  byId('type-smaller').disabled = draftSize <= 16;
-  byId('type-larger').disabled = draftSize >= 46;
+  byId('text-size').value = draftSize;
   for (const tile of settingsDialog.querySelectorAll('[data-theme-value]')) {
     tile.setAttribute('aria-pressed', String(tile.dataset.themeValue === draftTheme));
   }
@@ -681,8 +687,11 @@ byId('bookmark').onclick = () => void run(async () => {
   await saveBook(active);
   updateBookmark();
 });
-byId('type-smaller').onclick = () => { draftSize = Math.max(16, draftSize - 2); syncQuickSettings(); queueSettings(); };
-byId('type-larger').onclick = () => { draftSize = Math.min(46, draftSize + 2); syncQuickSettings(); queueSettings(); };
+byId('text-size').oninput = event => {
+  draftSize = Number(event.target.value);
+  syncQuickSettings();
+  queueSettings();
+};
 for (const tile of settingsDialog.querySelectorAll('[data-theme-value]')) {
   tile.onclick = () => { draftTheme = tile.dataset.themeValue; syncQuickSettings(); queueSettings(); };
 }
@@ -709,7 +718,10 @@ byId('font-files').onchange = event => {
   done.disabled = true;
   void installFonts(files).then(queueSettings).catch(error => alert(error.message)).finally(() => { done.disabled = false; });
 };
-byId('brightness').oninput = event => paper.style.setProperty('--reading-brightness', Number(event.target.value) / 100);
+byId('brightness').oninput = event => {
+  paper.style.setProperty('--reading-brightness', Number(event.target.value) / 100);
+  queueSettings();
+};
 mediaTheme.addEventListener('change', () => {
   if (settings.theme !== 'auto') return;
   updateAppearance();
