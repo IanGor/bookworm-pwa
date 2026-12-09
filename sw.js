@@ -1,8 +1,8 @@
 const prefix = 'bookworm-' + self.registration.scope + '-';
-const key = prefix + '3da6fd1fbdc4aa8b';
+const key = prefix + 'e18ea7f78ff9f31c';
 const cacheFiles = [
   './', './index.html', './style.css', './app.js', './geometry.js', './db.js', './worker.js', './library.js', './library.css',
-  './tts.js', './tts-core.js', './tts-worker.js',
+  './tts.js', './tts-core.js',
   './update.html', './update.js',
   './manifest.webmanifest', './icon-192.png', './icon-512.png',
   './engine/bookworm_web.js', './engine/bookworm_web_bg.wasm',
