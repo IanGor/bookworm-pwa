@@ -11,6 +11,11 @@
   border-bottom: 1px solid transparent;
   background: var(--background);
 }
+@media (display-mode: standalone) {
+  .library-header {
+    padding-top: max(calc(var(--safe-top) + var(--space-6)), 48px);
+  }
+}
 .library-header[data-collapsed] { border-color: var(--line); }
 .library-nav, .library-content {
   max-width: var(--library-width);
