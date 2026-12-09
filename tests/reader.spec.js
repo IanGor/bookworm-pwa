@@ -287,6 +287,7 @@ for (const viewport of scenarios.slice(0, 2)) {
       await expect(page.locator('#return-origin')).toBeVisible();
       await page.locator('#return-origin').tap();
       await expect(page.locator('#return-origin')).toBeHidden();
+      await expect(canvas).toHaveAttribute('aria-label', viewport.width >= 1024 ? /^Страница 3 из/ : /^Страница 2 из/);
     }
     await page.locator('#bookmark').tap();
     await expect(page.locator('#reader')).toHaveAttribute('data-bookmarked', '');
