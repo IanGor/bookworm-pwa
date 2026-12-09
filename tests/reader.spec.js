@@ -344,12 +344,15 @@ for (const viewport of scenarios.slice(0, 2)) {
     await page.locator('#reader-settings').tap();
     const sheet = page.locator('#settings');
     await expect(sheet).not.toHaveClass(/anchored-panel/);
-    const size = sheet.getByRole('slider', { name: 'Размер текста' });
-    const brightness = sheet.getByRole('slider', { name: 'Яркость' });
-    await size.fill('26');
-    await brightness.fill('80');
+    await expect(sheet.locator('#brightness')).toHaveCount(0);
+    await sheet.getByRole('button', { name: 'Увеличить шрифт' }).tap();
+    await expect(sheet.locator('#size-readout')).toHaveText('20.5');
+    await sheet.getByRole('button', { name: 'Увеличить шрифт' }).tap();
+    await expect(sheet.locator('#size-readout')).toHaveText('21');
+    await sheet.getByRole('button', { name: 'Уменьшить шрифт' }).tap();
+    await expect(sheet.locator('#size-readout')).toHaveText('20.5');
     await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bookworm-settings'))))
-      .toMatchObject({ size: 26, brightness: 80 });
+      .toMatchObject({ size: 20.5 });
     await sheet.getByRole('button', { name: 'Закрыть' }).tap();
     await page.setViewportSize(viewport);
     await expect(root).not.toHaveAttribute('data-window-controls');
