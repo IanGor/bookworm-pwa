@@ -164,7 +164,7 @@ small { font-size: var(--font-footnote); }
   -webkit-touch-callout: none;
   cursor: pointer;
 }
-#paper:focus-visible { outline-offset: -2px; }
+#paper:focus, #paper:focus-visible { outline: none; }
 #page-surface {
   position: absolute;
   inset: 0;
