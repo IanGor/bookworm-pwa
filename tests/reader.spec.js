@@ -244,7 +244,7 @@ for (const viewport of scenarios.slice(0, 2)) {
     await simulateInsets(page, safe);
     await expect(root).toHaveAttribute('data-standalone', '');
     await expect(root).not.toHaveAttribute('data-window-controls');
-    await expect(page.locator('meta[name=viewport]')).toHaveAttribute('content', /viewport-fit=cover/);
+    await expect(page.locator('meta[name=viewport]')).toHaveAttribute('content', /^width=device-width, initial-scale=1$/);
     await expect(page.locator('meta[name=apple-mobile-web-app-capable]')).toHaveAttribute('content', 'yes');
     await expect(page.locator('meta[name=mobile-web-app-capable]')).toHaveAttribute('content', 'yes');
     await expect(page.locator('meta[name=apple-mobile-web-app-status-bar-style]')).toHaveAttribute('content', 'default');
