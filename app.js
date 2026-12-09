@@ -30,7 +30,7 @@ const storedTheme = localStorage.getItem('bookworm-dark');
 const defaults = {
   font: 'PT Serif', size: Number(localStorage.getItem('bookworm-font-size')) || DEFAULT_SIZE,
   columns: 'auto', scroll: false, theme: storedTheme === null ? 'auto' : storedTheme === 'true' ? 'night' : 'day',
-  bionic: false, brightness: 100, margins: 'book', lineSpacing: 'normal',
+  bionic: false, margins: 'book', lineSpacing: 'normal',
 };
 const settings = { ...defaults, ...JSON.parse(localStorage.getItem('bookworm-settings') ?? '{}') };
 const builtIn = ['PT Serif', 'PT Sans', 'Charis SIL', 'Literata'];
@@ -187,7 +187,6 @@ function updateAppearance() {
   palette = Uint32Array.from(['--page', '--page-ink', '--page-muted', '--page-panel', '--page-accent'],
     name => Number.parseInt(colors.getPropertyValue(name).trim().slice(1), 16));
   invalidateThumbs();
-  paper.style.setProperty('--reading-brightness', settings.brightness / 100);
 }
 
 function invalidateThumbs() {
@@ -546,15 +545,19 @@ function showSettings(event) {
   settingsForm.elements.margins.value = settings.margins;
   settingsForm.elements['line-spacing'].value = settings.lineSpacing;
   byId('bionic').checked = settings.bionic;
-  byId('brightness').value = settings.brightness;
   byId('recent-report').hidden = !lastReport;
   byId('layout-settings').open = false;
   openPanel(settingsDialog, event.currentTarget);
 }
 
+function formatSize(value) {
+  return Number.isInteger(value) ? String(value) : value.toFixed(1);
+}
+
 function syncQuickSettings() {
-  byId('size-readout').textContent = draftSize;
-  byId('text-size').value = draftSize;
+  byId('size-readout').textContent = formatSize(draftSize);
+  byId('size-down').disabled = draftSize <= 16;
+  byId('size-up').disabled = draftSize >= 46;
   for (const tile of settingsDialog.querySelectorAll('[data-theme-value]')) {
     tile.setAttribute('aria-pressed', String(tile.dataset.themeValue === draftTheme));
   }
@@ -571,7 +574,6 @@ async function applySettings() {
     margins: settingsForm.elements.margins.value,
     lineSpacing: settingsForm.elements['line-spacing'].value,
     bionic: byId('bionic').checked,
-    brightness: Number(byId('brightness').value),
   });
   updateAppearance();
   try {
@@ -891,11 +893,15 @@ byId('bookmark').onclick = async () => {
   updateBookmark();
   await saveBook(active);
 };
-byId('text-size').oninput = event => {
-  draftSize = Number(event.target.value);
+function stepSize(delta) {
+  const next = Math.max(16, Math.min(46, Math.round((draftSize + delta) * 2) / 2));
+  if (next === draftSize) return;
+  draftSize = next;
   syncQuickSettings();
   queueSettings();
-};
+}
+byId('size-down').onclick = () => stepSize(-0.5);
+byId('size-up').onclick = () => stepSize(0.5);
 for (const tile of settingsDialog.querySelectorAll('[data-theme-value]')) {
   tile.onclick = () => { draftTheme = tile.dataset.themeValue; syncQuickSettings(); queueSettings(); };
 }
@@ -935,10 +941,6 @@ byId('font-files').onchange = event => {
   const done = settingsDialog.querySelector('button');
   done.disabled = true;
   void installFonts(files).then(queueSettings).catch(error => alert(error.message)).finally(() => { done.disabled = false; });
-};
-byId('brightness').oninput = event => {
-  paper.style.setProperty('--reading-brightness', Number(event.target.value) / 100);
-  queueSettings();
 };
 mediaTheme.addEventListener('change', () => {
   if (settings.theme !== 'auto') return;
@@ -1066,7 +1068,7 @@ paper.addEventListener('pointerdown', event => {
   pointer = {
     x: event.clientX, y: event.clientY, location: image.location,
     lastY: event.clientY, lastTime: performance.now(), speed: 0,
-    started: performance.now(), size: settings.size, brightness: settings.brightness,
+    started: performance.now(), size: settings.size,
     fraction: (event.clientX - paper.getBoundingClientRect().left) / paper.clientWidth,
   };
   if (selection) {
@@ -1102,13 +1104,9 @@ paper.addEventListener('pointermove', event => {
   if (!pointer.mode) {
     if (Math.abs(dx) > Math.abs(dy)) pointer.mode = 'swipe';
     else if (pointer.fraction < .045) pointer.mode = 'size';
-    else if (pointer.fraction > .955) pointer.mode = 'brightness';
     else pointer.mode = 'scroll';
   }
-  if (pointer.mode === 'brightness') {
-    settings.brightness = Math.max(25, Math.min(100, Math.round(pointer.brightness - dy / 3)));
-    updateAppearance();
-  } else if (pointer.mode === 'scroll' && image.scroll) {
+  if (pointer.mode === 'scroll' && image.scroll) {
     const now = performance.now();
     pointer.speed = (pointer.lastY - event.clientY) / Math.max(1, now - pointer.lastTime);
     pointer.lastY = event.clientY;
@@ -1128,9 +1126,8 @@ paper.addEventListener('pointerup', event => {
     if (!gesture.moved && !gesture.edge) clearSelection();
     return;
   }
-  if (gesture.mode === 'brightness') saveSettings();
-  else if (gesture.mode === 'size') {
-    const size = Math.max(16, Math.min(46, Math.round(gesture.size - dy / 30)));
+  if (gesture.mode === 'size') {
+    const size = Math.max(16, Math.min(46, Math.round((gesture.size - dy / 30) * 2) / 2));
     if (size !== settings.size) void run(async () => {
       settings.size = size;
       await repaginate();
