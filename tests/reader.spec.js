@@ -5,16 +5,23 @@ async function auditControls(page, scope, safe) {
   const size = page.viewportSize();
   const targets = scope.locator('button:visible, input:visible, select:visible, textarea:visible, a[href]:visible, summary:visible');
   expect(await targets.count()).toBeGreaterThan(0);
+  let stripChecked = 0;
   for (const target of await targets.all()) {
+    const info = await target.evaluate(element => ({
+      name: element.id || element.localName + ' ' + element.textContent.trim(),
+      inStrip: Boolean(element.closest('#page-strip')),
+    }));
+    if (info.inStrip && ++stripChecked > 3) continue;
     await target.scrollIntoViewIfNeeded();
     const box = await target.boundingBox();
-    const name = await target.evaluate(element => element.id || element.localName + ' ' + element.textContent.trim());
-    expect(box.width, name).toBeGreaterThanOrEqual(44);
-    expect(box.height, name).toBeGreaterThanOrEqual(44);
-    expect(box.x, name).toBeGreaterThanOrEqual(safe.left - .5);
-    expect(box.y, name).toBeGreaterThanOrEqual(safe.top - .5);
-    expect(box.x + box.width, name).toBeLessThanOrEqual(size.width - safe.right + .5);
-    expect(box.y + box.height, name).toBeLessThanOrEqual(size.height - safe.bottom + .5);
+    expect(box.width, info.name).toBeGreaterThanOrEqual(44);
+    expect(box.height, info.name).toBeGreaterThanOrEqual(44);
+    if (!info.inStrip) {
+      expect(box.x, info.name).toBeGreaterThanOrEqual(safe.left - .5);
+      expect(box.x + box.width, info.name).toBeLessThanOrEqual(size.width - safe.right + .5);
+    }
+    expect(box.y, info.name).toBeGreaterThanOrEqual(safe.top - .5);
+    expect(box.y + box.height, info.name).toBeLessThanOrEqual(size.height - safe.bottom + .5);
   }
   const sizes = await scope.evaluate(root => {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -87,7 +94,7 @@ for (const viewport of scenarios) {
     await expect(canvas).toHaveAttribute('aria-label', /^Страница 1 из/);
     await auditLabels(page, safe);
     await page.touchscreen.tap(viewport.width / 2, viewport.height * .75);
-    await expect(canvas).toHaveAttribute('aria-label', /^Страница 2 из/);
+    await expect(canvas).toHaveAttribute('aria-label', viewport.width >= 1024 ? /^Страница 3 из/ : /^Страница 2 из/);
     await expect.poll(() => page.evaluate(async () => {
       const { books } = await import('/db.js');
       return (await books())[0].position;
@@ -102,7 +109,7 @@ for (const viewport of scenarios) {
     expect((await nav.boundingBox()).width).toBeLessThanOrEqual(480);
     await auditControls(page, nav, safe);
     await nav.getByRole('button', { name: /Свет в окне/ }).tap();
-    await expect(page.locator('#page-labels span').first()).toHaveText('Свет в окне');
+    await expect(page.locator('#page-labels span').last()).toHaveText('Свет в окне');
 
     const settings = page.locator('#settings');
     await page.locator('#reader-settings').tap();
@@ -259,7 +266,7 @@ for (const viewport of scenarios.slice(0, 2)) {
     await expect(status).toBeHidden();
     await expect(canvas).toHaveAttribute('aria-label', /^Страница 1 из/);
     await page.touchscreen.tap(viewport.width / 2, viewport.height * .75);
-    await expect(canvas).toHaveAttribute('aria-label', /^Страница 2 из/);
+    await expect(canvas).toHaveAttribute('aria-label', viewport.width >= 1024 ? /^Страница 3 из/ : /^Страница 2 из/);
     await expect.poll(() => page.evaluate(async () => {
       const { books } = await import('/db.js');
       return (await books())[0].position;
@@ -269,6 +276,22 @@ for (const viewport of scenarios.slice(0, 2)) {
     await expect(back).toBeVisible();
     await opaque('#reader-header');
     await expect(page.locator('#page-labels')).toHaveCSS('opacity', '0');
+    const footerBox = await page.locator('#reader-footer').boundingBox();
+    const positionBox = await page.locator('.reader-position').boundingBox();
+    expect(positionBox.width / footerBox.width).toBeGreaterThanOrEqual(.85);
+    const thumbs = page.locator('#page-strip .page-thumb');
+    await expect(thumbs.first()).toBeVisible();
+    const secondThumb = thumbs.nth(2);
+    if (await secondThumb.count()) {
+      await secondThumb.tap();
+      await expect(page.locator('#return-origin')).toBeVisible();
+      await page.locator('#return-origin').tap();
+      await expect(page.locator('#return-origin')).toBeHidden();
+    }
+    await page.locator('#bookmark').tap();
+    await expect(page.locator('#reader')).toHaveAttribute('data-bookmarked', '');
+    await page.locator('#bookmark').tap();
+    await expect(page.locator('#reader')).not.toHaveAttribute('data-bookmarked', '');
     const initial = await back.boundingBox();
     expect(initial.y).toBeGreaterThanOrEqual(safe.top);
     const panels = [
@@ -298,7 +321,7 @@ for (const viewport of scenarios.slice(0, 2)) {
       }
       if (id === '#settings') {
         await panel.locator('#layout-settings summary').tap();
-        for (const [group, minShare] of [['#columns', .4], ['#margins', .28]]) {
+        for (const [group, minShare] of [['#columns', .28], ['#margins', .28]]) {
           const track = await panel.locator(`${group} .segments`).boundingBox();
           const active = await panel.locator(`${group} .segments input:checked + span`).boundingBox();
           expect(active.width / track.width).toBeGreaterThanOrEqual(minShare);

@@ -92,11 +92,11 @@ for (const landscape of [false, true]) {
       await expect(page.locator('#back')).toBeHidden();
       await snap(name);
     };
-    await change({ margins: 'compact', lineSpacing: 'tight' }, 'single-compact-tight');
+    await change({ margins: 'compact', lineSpacing: 'tight', columns: '1' }, 'single-compact-tight');
     await toggle();
     await openSettings();
     await settings.locator('summary').tap();
-    await change({ margins: 'wide', lineSpacing: 'loose' }, 'single-wide-loose');
+    await change({ margins: 'wide', lineSpacing: 'loose', columns: '1' }, 'single-wide-loose');
     await toggle();
     await openSettings();
     await settings.locator('summary').tap();

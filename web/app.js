@@ -29,7 +29,7 @@ const panelAnchors = new Map();
 const storedTheme = localStorage.getItem('bookworm-dark');
 const defaults = {
   font: 'PT Serif', size: Number(localStorage.getItem('bookworm-font-size')) || DEFAULT_SIZE,
-  columns: 1, scroll: false, theme: storedTheme === null ? 'auto' : storedTheme === 'true' ? 'night' : 'day',
+  columns: 'auto', scroll: false, theme: storedTheme === null ? 'auto' : storedTheme === 'true' ? 'night' : 'day',
   bionic: false, brightness: 100, margins: 'book', lineSpacing: 'normal',
 };
 const settings = { ...defaults, ...JSON.parse(localStorage.getItem('bookworm-settings') ?? '{}') };
@@ -38,6 +38,14 @@ let ownFonts = [];
 let lastReport;
 let active;
 let image;
+const thumbCache = new Map();
+let thumbGeneration = 0;
+let thumbObserver = null;
+let thumbQueue = [];
+let thumbBusy = false;
+let thumbTimer = 0;
+let stripCenter = null;
+let originLocation = null;
 let worker;
 let busy = false;
 let sequence = 0;
@@ -178,13 +186,201 @@ function updateAppearance() {
   }
   palette = Uint32Array.from(['--page', '--page-ink', '--page-muted', '--page-panel', '--page-accent'],
     name => Number.parseInt(colors.getPropertyValue(name).trim().slice(1), 16));
+  invalidateThumbs();
   paper.style.setProperty('--reading-brightness', settings.brightness / 100);
+}
+
+function invalidateThumbs() {
+  thumbCache.clear();
+  thumbGeneration++;
+  thumbQueue = [];
+  clearTimeout(thumbTimer);
+  stripCenter = null;
+  thumbObserver?.disconnect();
+}
+
+function drawThumbCanvas(node, data) {
+  node.width = data.width;
+  node.height = data.height;
+  const ctx = node.getContext('2d');
+  ctx.putImageData(new ImageData(new Uint8ClampedArray(data.pixels), data.width, data.height), 0, 0);
+}
+
+function scheduleThumbDrain(delay = 220) {
+  clearTimeout(thumbTimer);
+  thumbTimer = setTimeout(() => void drainThumbQueue(), delay);
+}
+
+async function drainThumbQueue() {
+  if (thumbBusy) return;
+  thumbBusy = true;
+  try {
+    while (thumbQueue.length) {
+      if (busy || settingsDialog.open || readerDialog.open || reader.hasAttribute('data-immersive')) break;
+      const { location, canvas: target, generation } = thumbQueue.shift();
+      if (generation !== thumbGeneration || !target.isConnected) continue;
+      if (thumbCache.has(location)) {
+        drawThumbCanvas(target, thumbCache.get(location));
+        continue;
+      }
+      try {
+        const result = await call('thumbnail', { location, palette, maxHeight: 140 });
+        if (generation !== thumbGeneration) continue;
+        if (thumbCache.size >= 64) thumbCache.delete(thumbCache.keys().next().value);
+        thumbCache.set(location, result);
+        if (target.isConnected) drawThumbCanvas(target, result);
+      } catch {}
+      await new Promise(resolve => setTimeout(resolve, 40));
+    }
+  } finally {
+    thumbBusy = false;
+  }
+}
+
+function requestThumb(location, target) {
+  if (thumbCache.has(location)) {
+    drawThumbCanvas(target, thumbCache.get(location));
+    return;
+  }
+  if (image && location === image.location && canvas.width && canvas.height) {
+    const ctx = target.getContext('2d');
+    ctx.drawImage(canvas, 0, 0, target.width, target.height);
+    return;
+  }
+  const generation = thumbGeneration;
+  if (!thumbQueue.some(item => item.location === location && item.generation === generation)) {
+    thumbQueue.push({ location, canvas: target, generation });
+    if (image) thumbQueue.sort((a, b) => Math.abs(a.location - image.location) - Math.abs(b.location - image.location));
+  }
+  scheduleThumbDrain(220);
+}
+
+function updateReturnButton() {
+  const button = byId('return-origin');
+  if (originLocation === null || !image || originLocation === image.location) {
+    button.hidden = true;
+    return;
+  }
+  button.textContent = image.scroll ? '← Назад' : '← Стр. ' + (originLocation + 1);
+  button.hidden = false;
+}
+
+function renderChapterTicks() {
+  const host = byId('chapter-ticks');
+  host.replaceChildren();
+  if (!image || image.scroll || image.limit <= 0 || !TOC.length) return;
+  const seen = new Set();
+  for (const entry of TOC) {
+    const pos = Math.max(0, Math.min(image.limit, entry.page));
+    const pct = Math.round(pos * 1000 / image.limit) / 10;
+    if (seen.has(pct) || pct <= 0 || pct >= 100) continue;
+    seen.add(pct);
+    const tick = document.createElement('i');
+    tick.style.left = pct + '%';
+    host.append(tick);
+  }
+}
+
+function selectStripThumb(location, scrollIntoView = true) {
+  const strip = byId('page-strip');
+  let activeButton = null;
+  let bestDelta = Infinity;
+  for (const button of strip.children) {
+    const delta = Math.abs(Number(button.dataset.location) - location);
+    if (delta < bestDelta) {
+      bestDelta = delta;
+      activeButton = button;
+    }
+  }
+  for (const button of strip.children) {
+    button.setAttribute('aria-selected', String(button === activeButton));
+  }
+  if (activeButton && scrollIntoView) {
+    activeButton.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'instant' });
+  }
+}
+
+function buildPageStrip(focusLocation, force = false) {
+  if (!image || reader.hasAttribute('data-immersive') || settingsDialog.open || readerDialog.open) return;
+  const strip = byId('page-strip');
+  const step = image.scroll ? Math.max(1, image.stride * image.parts.length) : image.parts.length;
+  const totalSlots = Math.max(1, Math.floor(image.limit / step) + 1);
+  const focusSlot = Math.max(0, Math.min(totalSlots - 1, Math.round(focusLocation / step)));
+  const maxSlots = 45;
+  let startSlot = 0;
+  let endSlot = totalSlots - 1;
+  if (totalSlots > maxSlots) {
+    const half = 20;
+    startSlot = Math.max(0, Math.min(totalSlots - (half * 2 + 1), focusSlot - half));
+    endSlot = Math.min(totalSlots - 1, startSlot + half * 2);
+  }
+  if (!force && stripCenter !== null && strip.children.length > 0 &&
+      focusSlot >= Number(strip.dataset.startSlot) + 4 && focusSlot <= Number(strip.dataset.endSlot) - 4) {
+    selectStripThumb(focusLocation);
+    return;
+  }
+  stripCenter = focusSlot;
+  strip.dataset.startSlot = String(startSlot);
+  strip.dataset.endSlot = String(endSlot);
+  thumbObserver?.disconnect();
+  thumbQueue = [];
+  const ratio = (image.width * image.parts.length) / image.height;
+  const thumbW = Math.max(48, Math.round(92 * ratio));
+  const fragment = document.createDocumentFragment();
+  for (let slot = startSlot; slot <= endSlot; slot++) {
+    const loc = Math.min(image.limit, slot * step);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'page-thumb';
+    button.role = 'option';
+    button.dataset.location = String(loc);
+    const labelText = image.scroll
+      ? Math.round(Math.min(image.count, loc + step) * 100 / image.count) + '%'
+      : (image.parts.length === 2 && loc + 1 < image.count ? `${loc + 1}–${loc + 2}` : String(loc + 1));
+    button.setAttribute('aria-label', image.scroll ? 'Позиция ' + labelText : 'Страница ' + labelText);
+    const thumbCanvas = document.createElement('canvas');
+    thumbCanvas.width = thumbW;
+    thumbCanvas.height = 92;
+    thumbCanvas.style.width = thumbW + 'px';
+    const caption = document.createElement('span');
+    caption.textContent = labelText;
+    button.append(thumbCanvas, caption);
+    button.onclick = () => {
+      if (originLocation === null) originLocation = image.location;
+      go(loc);
+      updateReturnButton();
+    };
+    fragment.append(button);
+  }
+  strip.replaceChildren(fragment);
+  selectStripThumb(focusLocation, true);
+  thumbObserver = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      const btn = entry.target;
+      thumbObserver.unobserve(btn);
+      requestThumb(Number(btn.dataset.location), btn.querySelector('canvas'));
+    }
+  }, { root: strip, rootMargin: '60px' });
+  for (const button of strip.children) thumbObserver.observe(button);
 }
 
 function showControls(visible) {
   reader.toggleAttribute('data-immersive', !visible);
   for (const id of ['reader-header', 'reader-footer']) byId(id).inert = !visible;
-  if (!visible) paper.focus({ preventScroll: true });
+  if (visible && image) {
+    originLocation = null;
+    updateReturnButton();
+    renderChapterTicks();
+    buildPageStrip(image.location, true);
+  } else {
+    originLocation = null;
+    updateReturnButton();
+    clearTimeout(thumbTimer);
+    thumbQueue = [];
+    thumbObserver?.disconnect();
+    if (!visible) paper.focus({ preventScroll: true });
+  }
 }
 
 function toggleControls() {
@@ -239,6 +435,7 @@ function bookmarkAtPosition() {
 function updateBookmark() {
   const marked = bookmarkAtPosition() >= 0;
   byId('bookmark').setAttribute('aria-pressed', String(marked));
+  reader.toggleAttribute('data-bookmarked', marked);
 }
 async function paint(frame, persist = true) {
   const { width, height, parts } = frame;
@@ -258,6 +455,11 @@ async function paint(frame, persist = true) {
   showProgress(frame.location, percent);
   byId('scrubber').max = frame.limit;
   byId('scrubber').value = frame.location;
+  if (!reader.hasAttribute('data-immersive')) {
+    renderChapterTicks();
+    buildPageStrip(frame.location);
+    updateReturnButton();
+  }
   canvas.setAttribute('aria-label', frame.scroll ? 'Прочитано ' + percent + '%' :
     'Страница ' + (frame.location + 1) + ' из ' + frame.count);
   if (selection || active.highlights?.length) await refreshSelection();
@@ -280,6 +482,7 @@ async function openBook(book) {
   canvas.hidden = true;
   byId('book-title').textContent = book.title;
   try {
+    invalidateThumbs();
     const opened = await call('open', { file, geometry: geometry(), position: book.position, palette }, [file]);
     active = book;
     setToc(opened.toc);
@@ -299,6 +502,7 @@ async function openBook(book) {
 
 async function repaginate() {
   if (!active || !image) return;
+  invalidateThumbs();
   const value = await call('resize', { geometry: geometry(), position: active.position, palette });
   setToc(value.toc);
   await paint(value.image, false);
@@ -361,7 +565,7 @@ async function applySettings() {
   Object.assign(settings, {
     font: byId('font').value || settings.font,
     size: draftSize,
-    columns: Number(settingsForm.elements.columns.value),
+    columns: settingsForm.elements.columns.value === 'auto' ? 'auto' : Number(settingsForm.elements.columns.value),
     scroll: byId('scroll').value === 'true',
     theme: draftTheme,
     margins: settingsForm.elements.margins.value,
@@ -673,7 +877,7 @@ byId('back').onclick = () => void run(async () => {
 byId('library-settings').onclick = showSettings;
 byId('reader-settings').onclick = showSettings;
 byId('toc-button').onclick = showToc;
-byId('bookmark').onclick = () => void run(async () => {
+byId('bookmark').onclick = async () => {
   if (!active || !image) return;
   const marks = active.bookmarks ?? [];
   const index = bookmarkAtPosition();
@@ -684,9 +888,9 @@ byId('bookmark').onclick = () => void run(async () => {
     labelPosition: image.scroll ? byId('progress').textContent.split(' · ')[0] : 'Стр. ' + (image.location + 1),
   });
   active.bookmarks = marks;
-  await saveBook(active);
   updateBookmark();
-});
+  await saveBook(active);
+};
 byId('text-size').oninput = event => {
   draftSize = Number(event.target.value);
   syncQuickSettings();
@@ -696,16 +900,30 @@ for (const tile of settingsDialog.querySelectorAll('[data-theme-value]')) {
   tile.onclick = () => { draftTheme = tile.dataset.themeValue; syncQuickSettings(); queueSettings(); };
 }
 function showProgress(location, percent) {
-  const position = image.scroll ? '' : 'Стр. ' + (location + 1);
+  const position = image.scroll ? '' : 'Стр. ' + (location + 1) + ' из ' + image.count;
   byId('progress').textContent = [percent + '%', position, image.time].filter(Boolean).join(' · ');
+  byId('scrubber-chapter').textContent = chapterAt(image.scroll ? image.page : location) ?? active?.title ?? '';
 }
 
 byId('scrubber').oninput = event => {
   const value = Number(event.target.value);
   const percent = Math.round(Math.min(image.count, value + image.stride * image.parts.length) * 100 / image.count);
   showProgress(value, percent);
+  buildPageStrip(value);
 };
-byId('scrubber').onchange = event => go(Number(event.target.value));
+byId('scrubber').onchange = event => {
+  const value = Number(event.target.value);
+  if (originLocation === null) originLocation = image.location;
+  go(value);
+  updateReturnButton();
+};
+byId('return-origin').onclick = () => {
+  if (originLocation === null) return;
+  const target = originLocation;
+  originLocation = null;
+  updateReturnButton();
+  void go(target);
+};
 settingsDialog.onclose = queueSettings;
 for (const id of ['font', 'scroll', 'bionic', ...segments]) {
   byId(id).onchange = queueSettings;

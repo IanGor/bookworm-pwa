@@ -50,3 +50,10 @@ test('window size detection tolerates system bars and screen rotation', () => {
   assert.equal(isReducedWindow(910, 690, 834, 1210), true);
   assert.equal(isReducedWindow(834, 1210, 0, 0), false);
 });
+
+test('auto columns switches between 1 in portrait/narrow and 2 in wide landscape', () => {
+  assert.equal(pageGeometry({ ...portrait, columns: 'auto' }).columns, 1);
+  assert.equal(pageGeometry({ ...landscape, columns: 'auto' }).columns, 2);
+  assert.equal(pageGeometry({ width: 580, height: 760, scale: 2, columns: 'auto' }).columns, 1);
+  assert.equal(pageGeometry({ ...landscape, size: 36, columns: 'auto' }).columns, 1);
+});
