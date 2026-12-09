@@ -21,7 +21,7 @@
     <symbol id="icon-back" viewBox="0 0 24 24"><path d="m15 4-8 8 8 8"/></symbol>
     <symbol id="icon-navigation" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></symbol>
     <symbol id="icon-type" viewBox="0 0 24 24"><path d="m3 18 5-12h1l5 12M5 14h7m9 4v-7m0 4c0-5-6-5-6 0s6 5 6 0Z"/></symbol>
-    <symbol id="icon-bookmark" viewBox="0 0 24 24"><path d="M6 4h12v16l-6-4-6 4Z"/></symbol>
+    <symbol id="icon-bookmark" viewBox="0 0 24 28"><path d="M5 1.5h14V26l-7-5.5L5 26Z"/></symbol>
     <symbol id="icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
   </svg>
   <main>
@@ -71,17 +71,28 @@
           <div id="page-labels" aria-hidden="true"></div>
         </div>
       </div>
+      <div id="bookmark-ribbon" aria-hidden="true"></div>
       <header class="toolbar" id="reader-header" inert>
         <button id="back" type="button" aria-label="Вернуться в библиотеку"><svg class="icon" aria-hidden="true"><use href="#icon-back"/></svg><span>Библиотека</span></button>
         <h1 id="book-title"></h1>
-        <button id="toc-button" type="button" aria-label="Навигация" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#icon-navigation"/></svg></button>
-        <button id="reader-settings" type="button" aria-label="Настройки чтения" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#icon-type"/></svg></button>
-        <button id="bookmark" type="button" aria-label="Закладка" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-bookmark"/></svg></button>
+        <div class="toolbar-actions">
+          <button id="toc-button" type="button" aria-label="Навигация" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#icon-navigation"/></svg></button>
+          <button id="reader-settings" type="button" aria-label="Настройки чтения" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#icon-type"/></svg></button>
+          <button id="bookmark" type="button" aria-label="Закладка" aria-pressed="false"><svg class="icon ribbon-icon" aria-hidden="true"><use href="#icon-bookmark"/></svg></button>
+        </div>
       </header>
       <footer class="toolbar" id="reader-footer" inert>
         <div class="reader-position">
-          <input id="scrubber" type="range" min="0" value="0" aria-label="Положение в книге">
-          <output id="progress" for="scrubber"></output>
+          <div id="page-strip" role="listbox" aria-label="Миниатюры страниц"></div>
+          <div class="scrubber-wrap">
+            <div id="chapter-ticks" aria-hidden="true"></div>
+            <input id="scrubber" type="range" min="0" value="0" aria-label="Положение в книге">
+          </div>
+          <div class="reader-meta">
+            <button id="return-origin" type="button" hidden></button>
+            <span id="scrubber-chapter"></span>
+            <output id="progress" for="scrubber"></output>
+          </div>
         </div>
       </footer>
       <div id="selection-tools" role="group" aria-label="Действия с выделением" hidden>
@@ -115,6 +126,7 @@
           <fieldset id="columns">
             <legend>Колонки</legend>
             <div class="segments">
+              <label><input type="radio" name="columns" value="auto"><span>Авто</span></label>
               <label><input type="radio" name="columns" value="1"><span>Одна</span></label>
               <label><input type="radio" name="columns" value="2"><span>Две</span></label>
             </div>
@@ -144,7 +156,7 @@
           </label>
         </details>
         <button id="recent-report" type="button" hidden>Последний отчёт</button>
-        <p class="build-info">Сборка <code>9f6c24e66b7a15b5</code> · <a class="license-link" href="./update.html">Проверить обновления</a></p>
+        <p class="build-info">Сборка <code>a7da7f97870e98bd</code> · <a class="license-link" href="./update.html">Проверить обновления</a></p>
       </form>
     </dialog>
     <dialog id="reader-dialog" tabindex="-1" aria-labelledby="reader-dialog-title"><form method="dialog" class="sheet">
