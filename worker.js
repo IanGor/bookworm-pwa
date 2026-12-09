@@ -157,6 +157,9 @@ self.onmessage = async ({ data: { id, action, args } }) => {
       value = { cells: selectionCells(args, args.parts), text: args.includeText ? reader.text() : null };
     } else if (action === 'thumbnail') {
       value = renderThumbnail(args.location, args.palette, args.maxHeight);
+    } else if (action === 'ttsContext') {
+      const cells = args.parts ? selectionCells(args, args.parts) : [];
+      value = { text: reader.text(), offset: cells.length ? cells[0][0] : 0 };
     } else if (action === 'report') {
       value = reader.report(args.start, args.end);
     }

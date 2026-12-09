@@ -1,6 +1,7 @@
 import { bookFile, customFonts, latestReport, saveBook, saveFonts, saveReport } from './db.js';
 import { importBooks, listBooks, setupLibrary } from './library.js';
 import { DEFAULT_SIZE, isReducedWindow, pageGeometry } from './geometry.js';
+import { createTtsController } from './tts.js';
 
 const byId = id => document.getElementById(id);
 const library = byId('library');
@@ -481,6 +482,9 @@ async function openBook(book) {
   canvas.hidden = true;
   byId('book-title').textContent = book.title;
   try {
+    tts.stop();
+    byId('tts-bar').hidden = true;
+    byId('tts-button').setAttribute('aria-pressed', 'false');
     invalidateThumbs();
     const opened = await call('open', { file, geometry: geometry(), position: book.position, palette }, [file]);
     active = book;
@@ -864,6 +868,9 @@ fileInput.onchange = () => {
 };
 
 byId('back').onclick = () => void run(async () => {
+  tts.stop();
+  byId('tts-bar').hidden = true;
+  byId('tts-button').setAttribute('aria-pressed', 'false');
   active = undefined;
   image = undefined;
   wholeText = undefined;
@@ -879,6 +886,69 @@ byId('back').onclick = () => void run(async () => {
 byId('library-settings').onclick = showSettings;
 byId('reader-settings').onclick = showSettings;
 byId('toc-button').onclick = showToc;
+
+const ttsBar = byId('tts-bar');
+const ttsButton = byId('tts-button');
+const ttsPlay = byId('tts-play');
+const ttsVoice = byId('tts-voice');
+const ttsRate = byId('tts-rate');
+const ttsStatus = byId('tts-status');
+const ttsTime = byId('tts-time');
+
+const tts = createTtsController({
+  async getContext(explicitOffset) {
+    if (!active || !image) return null;
+    const ctx = await call('ttsContext', { width: image.width, parts: image.parts });
+    return {
+      text: ctx.text,
+      offset: explicitOffset ?? ctx.offset,
+      title: active.title,
+      author: active.author,
+      chapter: chapterAt(image.page) ?? active.title,
+    };
+  },
+  onCue(cue) {
+    if (!active || !image || busy) return;
+    void (async () => {
+      try {
+        const position = await call('textPosition', { offset: cue.start });
+        if (!active || !image || busy) return;
+        const frame = await call('position', { position, palette });
+        if (frame.location !== image.location) await paint(frame);
+      } catch {}
+    })();
+  },
+  onState(state) {
+    ttsPlay.textContent = state.playing ? '❚❚' : '▶';
+    ttsPlay.setAttribute('aria-label', state.playing ? 'Пауза' : 'Воспроизвести');
+    ttsStatus.textContent = state.status || (state.playing ? 'Читает' : 'Выберите голос и нажмите ▶');
+    ttsTime.textContent = state.time;
+    ttsButton.setAttribute('aria-pressed', String(!ttsBar.hidden));
+  },
+});
+
+for (const voice of tts.voices) ttsVoice.append(new Option(voice.label, voice.id));
+for (const rate of tts.rates) ttsRate.append(new Option(`${rate}×`, String(rate)));
+ttsVoice.value = tts.prefs.voice;
+ttsRate.value = String(tts.prefs.rate);
+
+ttsButton.onclick = () => {
+  const opening = ttsBar.hidden;
+  ttsBar.hidden = !opening;
+  ttsButton.setAttribute('aria-pressed', String(opening));
+  if (opening) showControls(false);
+  else tts.stop();
+};
+ttsPlay.onclick = () => { void tts.togglePlay(); };
+byId('tts-back').onclick = () => tts.seekBy(-15);
+byId('tts-forward').onclick = () => tts.seekBy(15);
+ttsVoice.onchange = () => tts.setVoice(ttsVoice.value);
+ttsRate.onchange = () => tts.setRate(ttsRate.value);
+byId('tts-close').onclick = () => {
+  tts.stop();
+  ttsBar.hidden = true;
+  ttsButton.setAttribute('aria-pressed', 'false');
+};
 byId('bookmark').onclick = async () => {
   if (!active || !image) return;
   const marks = active.bookmarks ?? [];
