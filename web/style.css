@@ -434,6 +434,76 @@ canvas { display: block; width: 100%; height: 100%; }
 }
 
 #selection { position: absolute; inset: 0; pointer-events: none; overflow: clip; }
+#tts-button { background: var(--surface); }
+#tts-button[aria-pressed=true] {
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+}
+#tts-bar {
+  position: fixed;
+  z-index: 12;
+  inset-inline: calc(var(--safe-left) + var(--space-3)) calc(var(--safe-right) + var(--space-3));
+  bottom: calc(var(--safe-bottom) + var(--space-3));
+  max-width: 44rem;
+  margin-inline: auto;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--background);
+  color: var(--ink);
+  box-shadow: 0 12px 32px rgb(0 0 0 / .2);
+  display: grid;
+  gap: var(--space-2);
+}
+#tts-bar[hidden] { display: none; }
+.tts-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.tts-controls button {
+  padding-inline: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--accent);
+  font-size: var(--font-footnote);
+  font-weight: 600;
+}
+.tts-controls button.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--font-body);
+}
+.tts-controls select {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: 1 1 8rem;
+  min-width: 0;
+  padding: var(--space-2) 2.25rem var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='none' stroke='%23625e54' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E") no-repeat right 0.75rem center;
+  color: var(--ink);
+  font-size: var(--font-footnote);
+}
+#tts-rate { flex: 0 0 auto; width: 5.5rem; }
+#tts-close {
+  margin-inline-start: auto;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+#tts-close .icon { width: 1rem; height: 1rem; }
+.tts-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--font-footnote);
+  color: var(--muted);
+}
+#tts-status { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#tts-time { flex: none; font-variant-numeric: tabular-nums; color: var(--ink); }
 #selection span { position: absolute; background: #6592d25c; }
 #selection .range-start { border-left: 2px solid #6c94ce; }
 #selection .range-end { border-right: 2px solid #6c94ce; }

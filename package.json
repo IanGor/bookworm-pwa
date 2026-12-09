@@ -3,9 +3,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/geometry.test.js && playwright test"
+    "test": "node --test tests/geometry.test.js tests/tts.test.js && playwright test"
   },
   "devDependencies": {
     "@playwright/test": "1.64.0"
+  },
+  "dependencies": {
+    "@mintplex-labs/piper-tts-web": "^1.0.5"
   }
 }

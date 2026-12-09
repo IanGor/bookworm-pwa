@@ -2,6 +2,7 @@ const prefix = 'bookworm-' + self.registration.scope + '-';
 const key = prefix + '__BUILD__';
 const cacheFiles = [
   './', './index.html', './style.css', './app.js', './geometry.js', './db.js', './worker.js', './library.js', './library.css',
+  './tts.js', './tts-core.js', './tts-worker.js',
   './update.html', './update.js',
   './manifest.webmanifest', './icon-192.png', './icon-512.png',
   './engine/bookworm_web.js', './engine/bookworm_web_bg.wasm',

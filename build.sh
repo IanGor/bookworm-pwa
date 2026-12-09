@@ -21,6 +21,13 @@ trap 'rm -rf "$stage"' EXIT
 cp -R web/. "$stage/"
 wasm-bindgen --target web --no-typescript --out-dir "$stage/engine" \
   target/wasm32-unknown-unknown/release/bookworm_web.wasm
+if [[ -d node_modules/@mintplex-labs/piper-tts-web/dist ]]; then
+  mkdir "$stage/tts"
+  cp node_modules/@mintplex-labs/piper-tts-web/dist/*.js "$stage/tts/"
+  cp node_modules/onnxruntime-web/dist/ort.wasm.bundle.min.mjs "$stage/tts/"
+  sed -i 's|"onnxruntime-web/wasm"|"./ort.wasm.bundle.min.mjs"|' "$stage/tts/piper-tts-web.js"
+  sed -i 's|navigator.hardwareConcurrency|self.crossOriginIsolated ? navigator.hardwareConcurrency : 1|' "$stage/tts/piper-tts-web.js"
+fi
 mkdir "$stage/licenses"
 cp "$engine/LICENSE" "$stage/licenses/BookwormEngine"
 cp "$engine/NOTICE" "$engine/fonts/OFL-ptserif.txt" "$engine/fonts/OFL-liberation.txt" "$engine/fonts/OFL-charissil.txt" "$engine/fonts/OFL-literata.txt" "$stage/licenses/"

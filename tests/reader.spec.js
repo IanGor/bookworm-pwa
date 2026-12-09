@@ -293,6 +293,14 @@ for (const viewport of scenarios.slice(0, 2)) {
     await expect(page.locator('#reader')).toHaveAttribute('data-bookmarked', '');
     await page.locator('#bookmark').tap();
     await expect(page.locator('#reader')).not.toHaveAttribute('data-bookmarked', '');
+    await page.locator('#tts-button').tap();
+    const ttsBar = page.locator('#tts-bar');
+    await expect(ttsBar).toBeVisible();
+    await expect(ttsBar.locator('#tts-voice option')).toHaveCount(4);
+    await ttsBar.locator('#tts-close').tap();
+    await expect(ttsBar).toBeHidden();
+    await page.touchscreen.tap(viewport.width / 2, viewport.height / 2);
+    await expect(back).toBeVisible();
     const initial = await back.boundingBox();
     expect(initial.y).toBeGreaterThanOrEqual(safe.top);
     const panels = [

@@ -22,6 +22,7 @@
     <symbol id="icon-navigation" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></symbol>
     <symbol id="icon-type" viewBox="0 0 24 24"><path d="m3 18 5-12h1l5 12M5 14h7m9 4v-7m0 4c0-5-6-5-6 0s6 5 6 0Z"/></symbol>
     <symbol id="icon-bookmark" viewBox="0 0 24 28"><path d="M5 1.5h14V26l-7-5.5L5 26Z"/></symbol>
+    <symbol id="icon-tts" viewBox="0 0 24 24"><path d="M4 13a8 8 0 0 1 16 0v5a2 2 0 0 1-2 2h-1.5v-6H20M4 13v5a2 2 0 0 0 2 2h1.5v-6H4"/></symbol>
     <symbol id="icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
   </svg>
   <main>
@@ -76,6 +77,7 @@
         <button id="back" type="button" aria-label="Вернуться в библиотеку"><svg class="icon" aria-hidden="true"><use href="#icon-back"/></svg><span>Библиотека</span></button>
         <h1 id="book-title"></h1>
         <div class="toolbar-actions">
+          <button id="tts-button" type="button" aria-label="Озвучка" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-tts"/></svg></button>
           <button id="toc-button" type="button" aria-label="Навигация" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#icon-navigation"/></svg></button>
           <button id="reader-settings" type="button" aria-label="Настройки чтения" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#icon-type"/></svg></button>
           <button id="bookmark" type="button" aria-label="Закладка" aria-pressed="false"><svg class="icon ribbon-icon" aria-hidden="true"><use href="#icon-bookmark"/></svg></button>
@@ -95,6 +97,20 @@
           </div>
         </div>
       </footer>
+      <div id="tts-bar" role="region" aria-label="Озвучка книги" hidden>
+        <div class="tts-controls">
+          <button id="tts-back" type="button" aria-label="Назад на 15 секунд">−15с</button>
+          <button id="tts-play" class="primary" type="button" aria-label="Воспроизвести">▶</button>
+          <button id="tts-forward" type="button" aria-label="Вперёд на 15 секунд">+15с</button>
+          <select id="tts-voice" aria-label="Голос"></select>
+          <select id="tts-rate" aria-label="Скорость"></select>
+          <button id="tts-close" type="button" aria-label="Закрыть озвучку"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button>
+        </div>
+        <div class="tts-meta">
+          <span id="tts-status">Выберите голос и нажмите ▶</span>
+          <output id="tts-time"></output>
+        </div>
+      </div>
       <div id="selection-tools" role="group" aria-label="Действия с выделением" hidden>
         <button id="highlight" type="button">Сохранить цитату</button>
         <button id="copy" type="button">Копировать</button>
