@@ -104,7 +104,20 @@
           <button id="tts-forward" type="button" aria-label="Вперёд на 15 секунд">+15с</button>
           <select id="tts-voice" aria-label="Голос"></select>
           <select id="tts-rate" aria-label="Скорость"></select>
+          <button id="tts-key-toggle" type="button" aria-label="API-ключ Gemini">Ключ</button>
           <button id="tts-close" type="button" aria-label="Закрыть озвучку"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button>
+        </div>
+        <div id="tts-setup" hidden>
+          <div class="tts-key-row">
+            <input id="tts-api-key" type="password" placeholder="Вставьте Gemini API-ключ (AIza…)" autocomplete="off" spellcheck="false" aria-label="Gemini API-ключ">
+            <button id="tts-key-save" class="primary" type="button">Сохранить</button>
+          </div>
+          <p class="tts-help">
+            Бесплатный ключ (хранится только на этом устройстве):
+            1. Откройте <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> (нужен VPN).
+            2. Нажмите «Create API key» и скопируйте ключ.
+            3. Вставьте его выше и нажмите «Сохранить».
+          </p>
         </div>
         <div class="tts-meta">
           <span id="tts-status">Выберите голос и нажмите ▶</span>

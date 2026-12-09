@@ -1,4 +1,14 @@
-import { RATES, VOICES, concatWavs, cueAtTime, silentWav, splitSentences } from './tts-core.js';
+import {
+  GEMINI_TTS_URL,
+  RATES,
+  VOICES,
+  buildGeminiRequest,
+  concatPcm,
+  cueAtTime,
+  decodeBase64,
+  silentWav,
+  splitBlocks,
+} from './tts-core.js';
 
 const STORAGE_KEY = 'bookworm-tts';
 
@@ -8,9 +18,10 @@ function loadPrefs() {
     return {
       voice: VOICES.some(v => v.id === saved.voice) ? saved.voice : VOICES[0].id,
       rate: RATES.includes(Number(saved.rate)) ? Number(saved.rate) : 1,
+      apiKey: typeof saved.apiKey === 'string' ? saved.apiKey.trim() : '',
     };
   } catch {
-    return { voice: VOICES[0].id, rate: 1 };
+    return { voice: VOICES[0].id, rate: 1, apiKey: '' };
   }
 }
 
@@ -22,14 +33,53 @@ function formatClock(sec) {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-export function createTtsController({ getContext, onCue, onState }) {
+function parseSampleRate(mimeType) {
+  const match = /rate=(\d+)/i.exec(mimeType ?? '');
+  return match ? Number(match[1]) : 24000;
+}
+
+async function fetchGeminiPcm(text, voice, apiKey, signal) {
+  const response = await fetch(GEMINI_TTS_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': apiKey,
+    },
+    body: JSON.stringify(buildGeminiRequest(text, voice)),
+    signal,
+  });
+  if (!response.ok) {
+    let detail = `HTTP ${response.status}`;
+    try {
+      const err = await response.json();
+      if (err?.error?.message) detail = err.error.message;
+    } catch {}
+    if (response.status === 400 || response.status === 403) {
+      throw new Error('Неверный API-ключ или доступ из региона ограничен (проверьте VPN).');
+    }
+    if (response.status === 429) {
+      throw new Error('Превышен бесплатный лимит запросов Gemini. Подождите минуту.');
+    }
+    throw new Error(detail);
+  }
+  const data = await response.json();
+  const parts = data?.candidates?.[0]?.content?.parts ?? [];
+  const audioPart = parts.find(part => part.inlineData?.data);
+  if (!audioPart) throw new Error('Gemini не вернул аудио для этого фрагмента.');
+  return {
+    pcm: decodeBase64(audioPart.inlineData.data),
+    sampleRate: parseSampleRate(audioPart.inlineData.mimeType),
+  };
+}
+
+export function createTtsController({ getContext, onCue, onState, onNeedKey }) {
   const prefs = loadPrefs();
   const audio = new Audio();
   audio.preload = 'auto';
   audio.playsInline = true;
 
-  let worker = null;
   let batchId = 0;
+  let abort = null;
   let active = false;
   let playing = false;
   let chunks = [];
@@ -39,7 +89,6 @@ export function createTtsController({ getContext, onCue, onState }) {
   let lastCueStart = -1;
   let wakeLock = null;
   let statusText = '';
-  let totalExpected = 0;
   let primed = false;
 
   const savePrefs = () => {
@@ -52,6 +101,7 @@ export function createTtsController({ getContext, onCue, onState }) {
       playing,
       voice: prefs.voice,
       rate: prefs.rate,
+      hasKey: Boolean(prefs.apiKey),
       status: statusText,
       time: audio.duration && Number.isFinite(audio.duration)
         ? `${formatClock(audio.currentTime)} / ${formatClock(audio.duration)}`
@@ -115,57 +165,6 @@ export function createTtsController({ getContext, onCue, onState }) {
     if (oldUrl) setTimeout(() => URL.revokeObjectURL(oldUrl), 2000);
   }
 
-  function ensureWorker() {
-    if (worker) return worker;
-    worker = new Worker('./tts-worker.js', { type: 'module' });
-    worker.onmessage = ({ data }) => {
-      if (data.batchId !== batchId) return;
-      if (data.type === 'download') {
-        statusText = `Загрузка голоса ${data.percent}%…`;
-        emit();
-      } else if (data.type === 'ready') {
-        statusText = 'Подготовка озвучки…';
-        emit();
-      } else if (data.type === 'chunk') {
-        chunks.push({
-          wav: data.wav,
-          start: data.start,
-          end: data.end,
-          paragraphBreak: data.paragraphBreak,
-        });
-        currentEndOffset = data.end;
-        const doneCount = chunks.length;
-        if (doneCount === 1) {
-          const built = concatWavs(chunks);
-          statusText = totalExpected > 1 ? `Читает · буфер 1/${totalExpected}` : 'Читает';
-          swapAudioBlob(built.wav, built.cues, 0, true);
-          emit();
-        } else {
-          statusText = doneCount < totalExpected
-            ? `Читает · буфер ${doneCount}/${totalExpected}`
-            : 'Глава готова для фона';
-          emit();
-        }
-      } else if (data.type === 'done') {
-        if (chunks.length > 1) {
-          const built = concatWavs(chunks);
-          const pos = audio.currentTime;
-          const wasPlaying = !audio.paused;
-          statusText = 'Глава готова для фона';
-          swapAudioBlob(built.wav, built.cues, pos, wasPlaying);
-        } else {
-          statusText = '';
-        }
-        emit();
-      } else if (data.type === 'error') {
-        statusText = 'Ошибка озвучки: ' + data.message;
-        playing = false;
-        emit();
-      }
-    };
-    return worker;
-  }
-
   function syncCue() {
     if (!cues.length || !active) return;
     const cue = cueAtTime(cues, audio.currentTime);
@@ -227,30 +226,68 @@ export function createTtsController({ getContext, onCue, onState }) {
   }
 
   async function startFromOffset(explicitOffset) {
+    if (!prefs.apiKey) {
+      statusText = 'Укажите Gemini API-ключ';
+      emit();
+      onNeedKey?.();
+      return;
+    }
     const ctx = await getContext(explicitOffset);
     if (!ctx || !ctx.text) {
       statusText = 'Нет текста для озвучки';
       emit();
       return;
     }
-    const sentences = splitSentences(ctx.text, ctx.offset);
-    if (!sentences.length) {
+    const blocks = splitBlocks(ctx.text, ctx.offset);
+    if (!blocks.length) {
       statusText = 'Конец книги';
       playing = false;
       emit();
       return;
     }
+    abort?.abort();
+    abort = new AbortController();
+    const { signal } = abort;
+    const myBatch = ++batchId;
     active = true;
     chunks = [];
     cues = [];
     lastCueStart = -1;
-    totalExpected = sentences.length;
-    currentEndOffset = sentences[sentences.length - 1].end;
-    batchId++;
-    statusText = 'Запуск модели…';
+    currentEndOffset = blocks[blocks.length - 1].end;
+    statusText = 'Генерация голоса…';
     updateMediaSession(ctx);
     emit();
-    ensureWorker().postMessage({ type: 'synthesize', batchId, voiceId: prefs.voice, sentences });
+
+    let sampleRate = 24000;
+    try {
+      for (let i = 0; i < blocks.length; i++) {
+        if (myBatch !== batchId || signal.aborted) return;
+        const block = blocks[i];
+        const result = await fetchGeminiPcm(block.text, prefs.voice, prefs.apiKey, signal);
+        if (myBatch !== batchId || signal.aborted) return;
+        sampleRate = result.sampleRate;
+        chunks.push({ pcm: result.pcm, start: block.start, end: block.end });
+        if (i === 0) {
+          const built = concatPcm(chunks, sampleRate);
+          statusText = blocks.length > 1 ? `Читает · буфер 1/${blocks.length}` : 'Готово для фона';
+          swapAudioBlob(built.wav, built.cues, 0, true);
+        } else {
+          const built = concatPcm(chunks, sampleRate);
+          const pos = audio.currentTime;
+          const wasPlaying = !audio.paused;
+          statusText = i + 1 < blocks.length
+            ? `Читает · буфер ${i + 1}/${blocks.length}`
+            : 'Глава готова для фона';
+          swapAudioBlob(built.wav, built.cues, pos, wasPlaying);
+        }
+        emit();
+      }
+    } catch (error) {
+      if (signal.aborted || myBatch !== batchId) return;
+      statusText = error instanceof Error ? error.message : String(error);
+      playing = false;
+      emit();
+    }
   }
 
   function seekBy(deltaSec) {
@@ -265,6 +302,12 @@ export function createTtsController({ getContext, onCue, onState }) {
     get prefs() { return { ...prefs }; },
     get isActive() { return active; },
     async togglePlay() {
+      if (!prefs.apiKey) {
+        statusText = 'Укажите Gemini API-ключ';
+        emit();
+        onNeedKey?.();
+        return;
+      }
       primeAudio();
       if (!active || !currentUrl) {
         await startFromOffset();
@@ -275,6 +318,12 @@ export function createTtsController({ getContext, onCue, onState }) {
       }
     },
     seekBy,
+    setApiKey(key) {
+      prefs.apiKey = String(key ?? '').trim();
+      savePrefs();
+      statusText = prefs.apiKey ? 'Ключ сохранён — нажмите ▶' : 'Укажите Gemini API-ключ';
+      emit();
+    },
     setVoice(voiceId) {
       if (!VOICES.some(v => v.id === voiceId) || prefs.voice === voiceId) return;
       prefs.voice = voiceId;
@@ -297,7 +346,8 @@ export function createTtsController({ getContext, onCue, onState }) {
     },
     stop() {
       batchId++;
-      worker?.postMessage({ type: 'cancel', batchId });
+      abort?.abort();
+      abort = null;
       audio.pause();
       audio.removeAttribute('src');
       if (currentUrl) {

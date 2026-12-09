@@ -894,6 +894,8 @@ const ttsVoice = byId('tts-voice');
 const ttsRate = byId('tts-rate');
 const ttsStatus = byId('tts-status');
 const ttsTime = byId('tts-time');
+const ttsSetup = byId('tts-setup');
+const ttsApiKey = byId('tts-api-key');
 
 const tts = createTtsController({
   async getContext(explicitOffset) {
@@ -918,10 +920,14 @@ const tts = createTtsController({
       } catch {}
     })();
   },
+  onNeedKey() {
+    ttsSetup.hidden = false;
+    ttsApiKey.focus();
+  },
   onState(state) {
     ttsPlay.textContent = state.playing ? '❚❚' : '▶';
     ttsPlay.setAttribute('aria-label', state.playing ? 'Пауза' : 'Воспроизвести');
-    ttsStatus.textContent = state.status || (state.playing ? 'Читает' : 'Выберите голос и нажмите ▶');
+    ttsStatus.textContent = state.status || (state.hasKey ? (state.playing ? 'Читает' : 'Выберите голос и нажмите ▶') : 'Укажите Gemini API-ключ');
     ttsTime.textContent = state.time;
     ttsButton.setAttribute('aria-pressed', String(!ttsBar.hidden));
   },
@@ -931,22 +937,36 @@ for (const voice of tts.voices) ttsVoice.append(new Option(voice.label, voice.id
 for (const rate of tts.rates) ttsRate.append(new Option(`${rate}×`, String(rate)));
 ttsVoice.value = tts.prefs.voice;
 ttsRate.value = String(tts.prefs.rate);
+ttsApiKey.value = tts.prefs.apiKey;
 
 ttsButton.onclick = () => {
   const opening = ttsBar.hidden;
   ttsBar.hidden = !opening;
   ttsButton.setAttribute('aria-pressed', String(opening));
-  if (opening) showControls(false);
-  else tts.stop();
+  if (opening) {
+    showControls(false);
+    ttsSetup.hidden = Boolean(tts.prefs.apiKey);
+  } else {
+    tts.stop();
+  }
 };
 ttsPlay.onclick = () => { void tts.togglePlay(); };
 byId('tts-back').onclick = () => tts.seekBy(-15);
 byId('tts-forward').onclick = () => tts.seekBy(15);
 ttsVoice.onchange = () => tts.setVoice(ttsVoice.value);
 ttsRate.onchange = () => tts.setRate(ttsRate.value);
+byId('tts-key-toggle').onclick = () => {
+  ttsSetup.hidden = !ttsSetup.hidden;
+  if (!ttsSetup.hidden) ttsApiKey.focus();
+};
+byId('tts-key-save').onclick = () => {
+  tts.setApiKey(ttsApiKey.value);
+  if (tts.prefs.apiKey) ttsSetup.hidden = true;
+};
 byId('tts-close').onclick = () => {
   tts.stop();
   ttsBar.hidden = true;
+  ttsSetup.hidden = true;
   ttsButton.setAttribute('aria-pressed', 'false');
 };
 byId('bookmark').onclick = async () => {

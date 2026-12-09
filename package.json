@@ -7,8 +7,5 @@
   },
   "devDependencies": {
     "@playwright/test": "1.64.0"
-  },
-  "dependencies": {
-    "@mintplex-labs/piper-tts-web": "^1.0.5"
   }
 }

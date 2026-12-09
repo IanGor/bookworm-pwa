@@ -296,7 +296,11 @@ for (const viewport of scenarios.slice(0, 2)) {
     await page.locator('#tts-button').tap();
     const ttsBar = page.locator('#tts-bar');
     await expect(ttsBar).toBeVisible();
-    await expect(ttsBar.locator('#tts-voice option')).toHaveCount(4);
+    await expect(ttsBar.locator('#tts-voice option')).toHaveCount(6);
+    await expect(ttsBar.locator('#tts-setup')).toBeVisible();
+    await ttsBar.locator('#tts-api-key').fill('test-gemini-key');
+    await ttsBar.locator('#tts-key-save').tap();
+    await expect(ttsBar.locator('#tts-setup')).toBeHidden();
     await ttsBar.locator('#tts-close').tap();
     await expect(ttsBar).toBeHidden();
     await page.touchscreen.tap(viewport.width / 2, viewport.height / 2);
