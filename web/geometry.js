@@ -15,6 +15,7 @@ const minSpreadChars = 42;
 export function resolveColumns({ width, height, size = DEFAULT_SIZE, columns = 'auto', margins = 'book' }) {
   if (columns === 1 || columns === '1') return 1;
   if (columns === 2 || columns === '2') return 2;
+  if (height && height > width) return 1;
   const preset = marginSizes[margins] ?? marginSizes.book;
   const leaf = width / 2;
   const spreadWidth = leaf - (leaf * preset.outer - leaf * preset.inner);

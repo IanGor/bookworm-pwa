@@ -94,7 +94,7 @@ for (const viewport of scenarios) {
     await expect(canvas).toHaveAttribute('aria-label', /^Страница 1 из/);
     await auditLabels(page, safe);
     await page.touchscreen.tap(viewport.width / 2, viewport.height * .75);
-    await expect(canvas).toHaveAttribute('aria-label', viewport.width >= 1024 ? /^Страница 3 из/ : /^Страница 2 из/);
+    await expect(canvas).toHaveAttribute('aria-label', viewport.width > viewport.height ? /^Страница 3 из/ : /^Страница 2 из/);
     await expect.poll(() => page.evaluate(async () => {
       const { books } = await import('/db.js');
       return (await books())[0].position;
@@ -266,7 +266,7 @@ for (const viewport of scenarios.slice(0, 2)) {
     await expect(status).toBeHidden();
     await expect(canvas).toHaveAttribute('aria-label', /^Страница 1 из/);
     await page.touchscreen.tap(viewport.width / 2, viewport.height * .75);
-    await expect(canvas).toHaveAttribute('aria-label', viewport.width >= 1024 ? /^Страница 3 из/ : /^Страница 2 из/);
+    await expect(canvas).toHaveAttribute('aria-label', viewport.width > viewport.height ? /^Страница 3 из/ : /^Страница 2 из/);
     await expect.poll(() => page.evaluate(async () => {
       const { books } = await import('/db.js');
       return (await books())[0].position;
@@ -287,7 +287,7 @@ for (const viewport of scenarios.slice(0, 2)) {
       await expect(page.locator('#return-origin')).toBeVisible();
       await page.locator('#return-origin').tap();
       await expect(page.locator('#return-origin')).toBeHidden();
-      await expect(canvas).toHaveAttribute('aria-label', viewport.width >= 1024 ? /^Страница 3 из/ : /^Страница 2 из/);
+      await expect(canvas).toHaveAttribute('aria-label', viewport.width > viewport.height ? /^Страница 3 из/ : /^Страница 2 из/);
     }
     await page.locator('#bookmark').tap();
     await expect(page.locator('#reader')).toHaveAttribute('data-bookmarked', '');

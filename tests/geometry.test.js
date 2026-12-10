@@ -53,6 +53,8 @@ test('window size detection tolerates system bars and screen rotation', () => {
 
 test('auto columns switches between 1 in portrait/narrow and 2 in wide landscape', () => {
   assert.equal(pageGeometry({ ...portrait, columns: 'auto' }).columns, 1);
+  assert.equal(pageGeometry({ ...portrait, size: 14, columns: 'auto' }).columns, 1);
+  assert.equal(pageGeometry({ width: 1032, height: 1376, size: 16, scale: 2, columns: 'auto' }).columns, 1);
   assert.equal(pageGeometry({ ...landscape, columns: 'auto' }).columns, 2);
   assert.equal(pageGeometry({ width: 580, height: 760, scale: 2, columns: 'auto' }).columns, 1);
   assert.equal(pageGeometry({ ...landscape, size: 36, columns: 'auto' }).columns, 1);

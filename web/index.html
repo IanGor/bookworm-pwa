@@ -191,7 +191,7 @@
       <header><h2 id="reader-dialog-title"></h2><button class="sheet-close" value="close" aria-label="Закрыть"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></header>
       <div id="reader-dialog-content"></div>
     </form></dialog>
-    <dialog id="book-info" aria-labelledby="book-info-title">
+    <dialog id="book-info" tabindex="-1" aria-labelledby="book-info-title">
       <form method="dialog" class="sheet">
         <header class="sheet-nav">
           <button id="info-cancel" type="button">Отмена</button>
@@ -210,19 +210,19 @@
         <ul id="info-results"></ul>
       </form>
     </dialog>
-    <dialog id="book-actions-sheet" aria-labelledby="book-actions-title">
+    <dialog id="book-actions-sheet" tabindex="-1" aria-labelledby="book-actions-title">
       <div class="sheet">
         <h2 id="book-actions-title"></h2>
         <button id="action-info" type="button">Сведения о книге</button>
         <button id="action-delete" type="button">Удалить</button>
       </div>
     </dialog>
-    <dialog id="book-delete-sheet" aria-labelledby="book-delete-title" aria-describedby="book-delete-message">
+    <dialog id="book-delete-sheet" tabindex="-1" aria-labelledby="book-delete-title" aria-describedby="book-delete-message">
       <form method="dialog" class="sheet">
         <h2 id="book-delete-title">Удалить книгу?</h2>
         <p id="book-delete-message"></p>
         <button id="confirm-delete" value="delete">Удалить</button>
-        <button value="cancel" autofocus>Отмена</button>
+        <button value="cancel">Отмена</button>
       </form>
     </dialog>
     <p id="status" role="status" hidden></p>

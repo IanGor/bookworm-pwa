@@ -204,6 +204,7 @@ function showActions(book, trigger, point) {
   actions.style.setProperty('--menu-y', y + 'px');
   trigger.focus({ preventScroll: true });
   actions.showModal();
+  actions.focus({ preventScroll: true });
   const height = actions.offsetHeight;
   actions.style.setProperty('--menu-height', height + 'px');
   if (y + height > window.innerHeight - 36) {
@@ -216,6 +217,7 @@ function confirmDeletion(book) {
   byId('book-delete-message').textContent = '«' + book.title + '» будет удалена из библиотеки.';
   deleteSheet.returnValue = 'cancel';
   deleteSheet.showModal();
+  deleteSheet.focus({ preventScroll: true });
 }
 
 function showInfo(book) {
@@ -228,6 +230,7 @@ function showInfo(book) {
   infoStatus();
   info.returnValue = 'cancel';
   info.showModal();
+  info.focus({ preventScroll: true });
 }
 
 async function metadata(query, signal) {
