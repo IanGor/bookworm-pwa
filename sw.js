@@ -1,5 +1,5 @@
 const prefix = 'bookworm-' + self.registration.scope + '-';
-const key = prefix + '11574c90c9341c01';
+const key = prefix + 'b12dfed6b68a3df2';
 const cacheFiles = [
   './', './index.html', './style.css', './app.js', './geometry.js', './db.js', './worker.js', './library.js', './library.css',
   './tts.js', './tts-core.js',

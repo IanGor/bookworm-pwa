@@ -274,7 +274,6 @@
   border-radius: 0;
   text-align: left;
 }
-#book-actions-sheet button:focus-visible { outline-offset: -2px; }
 #book-delete-sheet .sheet { display: grid; gap: var(--space-2); text-align: center; }
 #book-delete-sheet p { margin: 0 0 var(--space-2); color: var(--muted); overflow-wrap: anywhere; }
 #book-delete-sheet button { background: var(--surface); font-weight: 650; }
